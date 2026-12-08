@@ -1,0 +1,100 @@
+import { useRef, useState } from 'react';
+import { ChevLeft, ChevRight, Gear, Plus, Sun } from './Icons.jsx';
+
+export default function Sidebar({ data, view, setView, open, setOpen, todayCount, act, cloud }) {
+  const [adding, setAdding] = useState(false);
+  const [name, setName] = useState('');
+  const [menu, setMenu] = useState(false);
+  const fileRef = useRef(null);
+
+  const openCount = (p) => p.projects.reduce((a, pr) => a + pr.tasks.filter((t) => !t.done).length, 0);
+
+  const submit = () => {
+    const v = name.trim();
+    if (v) act.addPage(v);
+    setName('');
+    setAdding(false);
+  };
+
+  if (!open) {
+    return (
+      <nav className="rail" aria-label="Spaces">
+        <button className="icon-btn icon-btn-lg" onClick={() => setOpen(true)} aria-label="Open sidebar"><ChevRight /></button>
+        <button className={'rail-btn' + (view === 'today' ? ' is-active' : '')} onClick={() => setView('today')} aria-label="Today"><Sun /></button>
+        {data.pages.map((p) => (
+          <button key={p.id} className={'rail-btn' + (view === p.id ? ' is-active' : '')} style={{ color: p.color }} onClick={() => setView(p.id)} aria-label={p.name}>
+            {p.name.charAt(0).toUpperCase()}
+          </button>
+        ))}
+      </nav>
+    );
+  }
+
+  return (
+    <nav className="sidebar" aria-label="Spaces">
+      <div className="sidebar-top">
+        <div className="logo"><span className="logo-to">to</span> done<span className="logo-dot">.</span></div>
+        <button className="icon-btn" onClick={() => setOpen(false)} aria-label="Close sidebar"><ChevLeft /></button>
+      </div>
+
+      <button className={'nav-item nav-today' + (view === 'today' ? ' is-active' : '')} onClick={() => setView('today')}>
+        <Sun /><span className="grow">Today</span><span className="badge">{todayCount}</span>
+      </button>
+
+      <div className="nav-label">Spaces</div>
+      {data.pages.map((p) => (
+        <button key={p.id} className={'nav-item' + (view === p.id ? ' is-active' : '')} onClick={() => setView(p.id)}>
+          <span className="dot" style={{ background: p.color }} />
+          <span className="grow ellipsis">{p.name}</span>
+          <span className="nav-count">{openCount(p)}</span>
+        </button>
+      ))}
+
+      {adding ? (
+        <div className="inline-add">
+          <input autoFocus aria-label="New space name" placeholder="e.g. Side hustle" value={name}
+            onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') submit(); if (e.key === 'Escape') setAdding(false); }} />
+          <button className="btn-lime" onClick={submit}>Add</button>
+        </div>
+      ) : (
+        <button className="nav-item nav-new" onClick={() => setAdding(true)}><Plus /> New space</button>
+      )}
+
+      <div className="sidebar-foot">
+        {cloud.acct !== 'off' && (
+          <div className={'sync-line sync-' + cloud.acct}>
+            <span className="sync-dot" />
+            {{
+              connecting: 'Connecting to your Claude account…',
+              slow: 'Can’t reach your account yet. Saving on this device.',
+              synced: 'Saved to your Claude account',
+              saving: 'Saving…',
+              error: 'Sync paused. Saving on this device.',
+            }[cloud.acct]}
+          </div>
+        )}
+        {cloud.enabled && (
+          cloud.user ? (
+            <div className="sync-line">
+              <span className="sync-dot" /> Synced as {cloud.user.email}
+              <button className="link-btn" onClick={cloud.signOut}>Sign out</button>
+            </div>
+          ) : (
+            <button className="btn-ghost w-full" onClick={cloud.signIn}>Sign in with Google to sync</button>
+          )
+        )}
+        <button className="nav-item nav-settings" onClick={() => setMenu(!menu)} aria-expanded={menu}><Gear /> Backup &amp; settings</button>
+        {menu && (
+          <div className="settings">
+            <button onClick={act.exportBackup}>Download backup</button>
+            <button onClick={() => fileRef.current && fileRef.current.click()}>Restore from backup</button>
+            <input ref={fileRef} type="file" accept="application/json" hidden onChange={(e) => { const f = e.target.files[0]; if (f) act.importBackup(f); e.target.value = ''; }} />
+            <button onClick={act.loadSample}>Load sample tasks</button>
+            <button className="danger" onClick={act.startFresh}>Start fresh (clear everything)</button>
+          </div>
+        )}
+      </div>
+    </nav>
+  );
+}

@@ -1,0 +1,247 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Sidebar from './components/Sidebar.jsx';
+import TodayView from './components/TodayView.jsx';
+import SpaceView from './components/SpaceView.jsx';
+import { ConfirmDialog, DatePicker, NoteModal, ReportModal } from './components/Modals.jsx';
+import { COLORS, emptyData, newTask, sampleData, uid } from './lib/data.js';
+import { diffDays, todayIso } from './lib/dates.js';
+import { exportBackup, loadData, loadUi, readBackup, saveData, saveUi } from './lib/storage.js';
+import { cloudEnabled, pullData, pushData, signIn, signOut, watchUser } from './lib/cloud.js';
+import { connectClaude, dataToDocs, docsToData, stable } from './lib/claudeSync.js';
+
+export default function App() {
+  const [data, setData] = useState(loadData);
+  const uiInit = useMemo(() => loadUi(), []);
+  const [view, setView] = useState('today');
+  const [navOpen, setNavOpen] = useState(() => (typeof uiInit.navOpen === 'boolean' ? uiInit.navOpen : window.innerWidth > 700));
+  const [tone, setTone] = useState(uiInit.tone || 'pro');
+  const [noteFor, setNoteFor] = useState(null);
+  const [picker, setPicker] = useState(null);
+  const [reportFor, setReportFor] = useState(null);
+  const [user, setUser] = useState(null);
+  const [confirm, setConfirm] = useState(null); // { title, body, yes, onYes }
+  const syncReady = useRef(false);
+
+  // ---------- sync to the Claude account (when opened on claude.ai) ----------
+  const [acct, setAcct] = useState('off'); // off | connecting | slow | synced | saving | error
+  const conn = useRef(null);
+  const remoteReady = useRef(false);
+  const applyingRemote = useRef(false);
+  const dirty = useRef(false);
+  const lastWritten = useRef({});
+  const chain = useRef(Promise.resolve());
+  const dataRef = useRef(data);
+  useEffect(() => { dataRef.current = data; }, [data]);
+
+  const queueSync = useCallback((d) => {
+    const c = conn.current;
+    if (!c) return;
+    dirty.current = true;
+    chain.current = chain.current.then(async () => {
+      setAcct('saving');
+      const want = dataToDocs(d);
+      for (const k of Object.keys(want)) {
+        const str = stable(want[k]);
+        if (lastWritten.current[k] !== str) { await c.col.doc(k).set(want[k]); lastWritten.current[k] = str; }
+      }
+      for (const k of Object.keys(lastWritten.current)) {
+        if (!(k in want)) { await c.col.doc(k).delete(); delete lastWritten.current[k]; }
+      }
+      dirty.current = false;
+      setAcct('synced');
+    }).catch(() => { dirty.current = false; setAcct('error'); });
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    let unsub = () => {};
+    let timer = null;
+    connectClaude().then((c) => {
+      if (!c || !alive) return;
+      conn.current = c;
+      setAcct('connecting');
+      timer = setTimeout(() => setAcct((s) => (s === 'connecting' ? 'slow' : s)), 10000);
+      unsub = c.col.onSnapshot((snap) => {
+        if (snap.metadata.fromCache && !remoteReady.current) return; // wait for the confirmed copy
+        clearTimeout(timer);
+        if (snap.metadata.hasPendingWrites || dirty.current) return; // our own save in flight
+        const stored = {};
+        snap.docs.forEach((d) => { if (d.exists) stored[d.id] = stable(d.data()); });
+        if (!remoteReady.current) {
+          remoteReady.current = true;
+          if (snap.empty) {
+            // First time on this account: keep this device's tasks and upload them (samples wait for a first edit).
+            lastWritten.current = {};
+            if (!dataRef.current.sample) queueSync(dataRef.current);
+            else setAcct('synced');
+            return;
+          }
+        }
+        lastWritten.current = stored;
+        const remote = docsToData(snap.docs);
+        if (stable(remote.pages) !== stable(dataRef.current.pages) || remote.sample !== Boolean(dataRef.current.sample)) {
+          applyingRemote.current = true;
+          setData(remote);
+        }
+        setAcct('synced');
+      }, () => setAcct('error'));
+    });
+    return () => { alive = false; clearTimeout(timer); unsub(); };
+  }, [queueSync]);
+
+  // Save locally on every change; push to the account / cloud shortly after.
+  useEffect(() => {
+    saveData(data);
+    if (applyingRemote.current) { applyingRemote.current = false; }
+    else if (conn.current && remoteReady.current) {
+      const t = setTimeout(() => queueSync(data), 600);
+      return () => clearTimeout(t);
+    }
+    if (!user || !syncReady.current) return;
+    const t = setTimeout(() => { pushData(user.uid, data).catch(() => {}); }, 800);
+    return () => clearTimeout(t);
+  }, [data, user, queueSync]);
+  useEffect(() => { saveUi({ navOpen, tone }); }, [navOpen, tone]);
+
+  // Cloud sign-in: pull the saved copy, or upload this device's tasks the first time.
+  useEffect(() => {
+    let stop = () => {};
+    watchUser(async (u) => {
+      syncReady.current = false;
+      setUser(u);
+      if (!u) return;
+      try {
+        const remote = await pullData(u.uid);
+        if (remote && Array.isArray(remote.pages)) setData(remote);
+        else await pushData(u.uid, data);
+      } catch { /* offline: keep local */ }
+      syncReady.current = true;
+    }).then((s) => { stop = s; });
+    return () => stop();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // ---------- data updates ----------
+  const edit = useCallback((fn) => setData((d) => ({ ...fn(d), sample: d.sample })), []);
+  const mapPage = (d, pageId, fn) => ({ ...d, pages: d.pages.map((p) => (p.id === pageId ? fn(p) : p)) });
+  const mapProj = (p, projId, fn) => ({ ...p, projects: p.projects.map((pr) => (pr.id === projId ? fn(pr) : pr)) });
+
+  const act = useMemo(() => ({
+    updateTask: (pageId, projId, taskId, patch) => edit((d) => mapPage(d, pageId, (p) => mapProj(p, projId, (pr) => ({
+      ...pr, tasks: pr.tasks.map((t) => (t.id === taskId ? { ...t, ...patch } : t)),
+    })))),
+    toggleTask: (pageId, projId, taskId) => edit((d) => mapPage(d, pageId, (p) => mapProj(p, projId, (pr) => ({
+      ...pr, tasks: pr.tasks.map((t) => (t.id === taskId ? { ...t, done: !t.done, doneAt: !t.done ? todayIso() : null } : t)),
+    })))),
+    removeTask: (pageId, projId, taskId) => edit((d) => mapPage(d, pageId, (p) => mapProj(p, projId, (pr) => ({
+      ...pr, tasks: pr.tasks.filter((t) => t.id !== taskId),
+    })))),
+    addTask: (pageId, projId, text, due) => edit((d) => mapPage(d, pageId, (p) => mapProj(p, projId, (pr) => {
+      const i = pr.tasks.findIndex((t) => t.done);
+      const tasks = [...pr.tasks];
+      tasks.splice(i < 0 ? tasks.length : i, 0, newTask(text, due || ''));
+      return { ...pr, tasks };
+    }))),
+    moveTask: (pageId, fromProj, taskId, toProj, beforeId) => edit((d) => mapPage(d, pageId, (p) => {
+      let moved = null;
+      const stripped = p.projects.map((pr) => (pr.id !== fromProj ? pr : {
+        ...pr, tasks: pr.tasks.filter((t) => { if (t.id === taskId) { moved = t; return false; } return true; }),
+      }));
+      if (!moved) return p;
+      return {
+        ...p,
+        projects: stripped.map((pr) => {
+          if (pr.id !== toProj) return pr;
+          const tasks = [...pr.tasks];
+          let i = beforeId ? tasks.findIndex((t) => t.id === beforeId) : -1;
+          if (i < 0) { i = tasks.findIndex((t) => t.done); if (i < 0 || moved.done) i = tasks.length; }
+          tasks.splice(i, 0, moved);
+          return { ...pr, tasks };
+        }),
+      };
+    })),
+    addPage: (name) => {
+      const id = uid('sp');
+      edit((d) => ({ ...d, pages: [...d.pages, { id, name, color: COLORS[d.pages.length % COLORS.length], projects: [{ id: uid('pr'), name: 'First project', tasks: [] }] }] }));
+      setView(id);
+    },
+    renamePage: (pageId, name) => edit((d) => mapPage(d, pageId, (p) => ({ ...p, name }))),
+    deletePage: (pageId) => setConfirm({
+      title: 'Delete this space?', body: 'All its projects and tasks go with it.', yes: 'Delete space',
+      onYes: () => { edit((d) => ({ ...d, pages: d.pages.filter((p) => p.id !== pageId) })); setView('today'); },
+    }),
+    addProject: (pageId, name) => edit((d) => mapPage(d, pageId, (p) => ({ ...p, projects: [...p.projects, { id: uid('pr'), name, tasks: [] }] }))),
+    renameProject: (pageId, projId, name) => edit((d) => mapPage(d, pageId, (p) => mapProj(p, projId, (pr) => ({ ...pr, name })))),
+    deleteProject: (pageId, projId) => setConfirm({
+      title: 'Delete this project?', body: 'Its tasks will be deleted too.', yes: 'Delete project',
+      onYes: () => edit((d) => mapPage(d, pageId, (p) => ({ ...p, projects: p.projects.filter((pr) => pr.id !== projId) }))),
+    }),
+    openNote: (pageId, projId, taskId) => setNoteFor({ pageId, projId, taskId }),
+    openPicker: (cfg) => setPicker(cfg),
+    openReport: (pageId) => setReportFor(pageId),
+    exportBackup: () => exportBackup(data),
+    importBackup: (file) => readBackup(file)
+      .then((d) => setConfirm({ title: 'Restore this backup?', body: 'It replaces everything currently in the app.', yes: 'Restore', onYes: () => { setData(d); setView('today'); } }))
+      .catch(() => setConfirm({ title: 'That file is not a to done. backup', body: 'Pick a .json file you downloaded from Backup & settings.', yes: 'OK', onYes: () => {} })),
+    startFresh: () => setConfirm({
+      title: 'Start fresh?', body: 'This clears every space, project and task and gives you two empty spaces. Download a backup first if you want to keep anything.', yes: 'Clear everything',
+      onYes: () => { setData(emptyData()); setView('today'); },
+    }),
+    loadSample: () => setConfirm({
+      title: 'Load the sample tasks?', body: 'They replace what is in the app now.', yes: 'Load samples',
+      onYes: () => { setData(sampleData()); setView('today'); },
+    }),
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [edit, data]);
+
+  // ---------- derived ----------
+  const page = data.pages.find((p) => p.id === view);
+
+  let todayCount = 0;
+  data.pages.forEach((p) => p.projects.forEach((pr) => pr.tasks.forEach((t) => {
+    if (!t.done && t.due && diffDays(t.due) <= 0) todayCount++;
+  })));
+
+  const find = (ids) => {
+    if (!ids) return null;
+    const p = data.pages.find((x) => x.id === ids.pageId);
+    const pr = p && p.projects.find((x) => x.id === ids.projId);
+    const t = pr && pr.tasks.find((x) => x.id === ids.taskId);
+    return t ? { p, pr, t } : null;
+  };
+  const note = find(noteFor);
+  const pickTask = picker && picker.mode === 'task' ? find(picker) : null;
+  const reportPage = data.pages.find((p) => p.id === reportFor);
+
+  const cloud = {
+    acct,
+    enabled: cloudEnabled && acct === 'off',
+    user,
+    signIn: () => signIn().catch((e) => setConfirm({ title: 'Sign-in failed', body: e.message, yes: 'OK', onYes: () => {} })),
+    signOut: () => signOut(),
+  };
+
+  return (
+    <div className="app">
+      <Sidebar data={data} view={view} setView={setView} open={navOpen} setOpen={setNavOpen} todayCount={todayCount} act={act} cloud={cloud} />
+      <main className="main">
+        {page ? <SpaceView key={page.id} page={page} act={act} /> : <TodayView data={data} act={act} />}
+      </main>
+
+      {note && <NoteModal page={note.p} project={note.pr} task={note.t} act={act} onClose={() => setNoteFor(null)} />}
+      {picker && (
+        <DatePicker
+          label={picker.label}
+          value={pickTask ? pickTask.t.due : picker.due}
+          onPick={(v) => {
+            if (picker.mode === 'task') act.updateTask(picker.pageId, picker.projId, picker.taskId, { due: v });
+            else if (picker.onPick) picker.onPick(v);
+          }}
+          onClose={() => setPicker(null)}
+        />
+      )}
+      {confirm && <ConfirmDialog {...confirm} onClose={() => setConfirm(null)} />}
+      {reportPage && <ReportModal page={reportPage} tone={tone} setTone={setTone} onClose={() => setReportFor(null)} />}
+    </div>
+  );
+}

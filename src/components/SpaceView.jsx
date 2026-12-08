@@ -1,0 +1,151 @@
+import { useState } from 'react';
+import { fmt, parseQuick, rel } from '../lib/dates.js';
+import { round1, weekStats } from '../lib/workload.js';
+import TaskRow from './TaskRow.jsx';
+import { Calendar, Plus, Trash } from './Icons.jsx';
+
+function EditableTitle({ value, onSave, className, label }) {
+  const [editing, setEditing] = useState(false);
+  const [v, setV] = useState(value);
+  const save = () => { setEditing(false); const t = v.trim(); if (t && t !== value) onSave(t); else setV(value); };
+  if (editing) {
+    return <input className={className + ' title-edit'} aria-label={label} autoFocus value={v} onChange={(e) => setV(e.target.value)} onBlur={save}
+      onKeyDown={(e) => { if (e.key === 'Enter') save(); if (e.key === 'Escape') { setV(value); setEditing(false); } }} />;
+  }
+  return <button className={className + ' title-btn'} title="Click to rename" onClick={() => { setV(value); setEditing(true); }}>{value}</button>;
+}
+
+function ProjectCard({ page, project, act, drag, draft, setDraft }) {
+  const doneN = project.tasks.filter((t) => t.done).length;
+  const pct = project.tasks.length ? Math.round((doneN / project.tasks.length) * 100) : 0;
+  const ordered = [...project.tasks.filter((t) => !t.done), ...project.tasks.filter((t) => t.done)];
+  const quick = [['Today', rel(0)], ['Tomorrow', rel(1)], ['Next week', rel(7)]];
+  const custom = draft.due && !quick.some((q) => q[1] === draft.due);
+
+  const add = () => {
+    if (!draft.text.trim()) return;
+    const p = draft.due ? { text: draft.text.trim(), due: draft.due } : parseQuick(draft.text);
+    act.addTask(page.id, project.id, p.text, p.due);
+    setDraft({ text: '', due: '' });
+  };
+
+  return (
+    <article
+      className={'project' + (drag.active && drag.overProj === project.id ? ' is-over' : '')}
+      onDragOver={(e) => { if (!drag.active) return; e.preventDefault(); drag.over(null, project.id); }}
+      onDrop={(e) => { if (!drag.active) return; e.preventDefault(); drag.drop(project.id, null); }}
+    >
+      <div className="project-head">
+        <EditableTitle className="project-title" label="Project name" value={project.name} onSave={(v) => act.renameProject(page.id, project.id, v)} />
+        <span className="muted-sm">{doneN} / {project.tasks.length} done</span>
+        <button className="icon-btn icon-btn-ghost" aria-label={'Delete project ' + project.name} onClick={() => act.deleteProject(page.id, project.id)}><Trash /></button>
+      </div>
+      <div className="progress"><div style={{ width: pct + '%', background: page.color }} /></div>
+
+      <ul className="task-list">
+        {ordered.map((t) => <TaskRow key={t.id} page={page} project={project} task={t} act={act} drag={drag} />)}
+      </ul>
+      {!project.tasks.length && <div className="empty-sm">Empty. Enjoy it while it lasts.</div>}
+
+      <div className="add-row">
+        <div className="add-line">
+          <input aria-label={'New task in ' + project.name} placeholder="Add a task… (“tmr” works too)" value={draft.text}
+            onChange={(e) => setDraft({ ...draft, text: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') add(); }} />
+          <button className="btn-lime btn-square" onClick={add} aria-label={'Add task to ' + project.name}><Plus size={16} w={2.6} /></button>
+        </div>
+        <div className="add-dates">
+          {quick.map(([label, v]) => (
+            <button key={label} className={'date-pill' + (draft.due === v ? ' is-on' : '')} onClick={() => setDraft({ ...draft, due: draft.due === v ? '' : v })}>{label}</button>
+          ))}
+          <button className={'date-pill' + (custom ? ' is-on' : '')} onClick={() => act.openPicker({ mode: 'draft', projId: project.id, label: 'New task in ' + project.name, due: draft.due, onPick: (v) => setDraft((d) => ({ ...d, due: v })) })}>
+            <Calendar /> {custom ? fmt(draft.due) : 'Pick date'}
+          </button>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+export default function SpaceView({ page, act }) {
+  const [drafts, setDrafts] = useState({});
+  const [addingProj, setAddingProj] = useState(false);
+  const [projName, setProjName] = useState('');
+  const [dragState, setDragState] = useState({ dragId: null, fromProj: null, overId: null, overProj: null });
+
+  const drag = {
+    active: Boolean(dragState.dragId),
+    dragId: dragState.dragId,
+    overId: dragState.overId,
+    overProj: dragState.overProj,
+    start: (id, projId) => setDragState({ dragId: id, fromProj: projId, overId: null, overProj: null }),
+    end: () => setDragState({ dragId: null, fromProj: null, overId: null, overProj: null }),
+    over: (id, projId) => { if (dragState.overId !== id || dragState.overProj !== projId) setDragState((s) => ({ ...s, overId: id, overProj: projId })); },
+    drop: (toProj, beforeId) => {
+      if (dragState.dragId && dragState.dragId !== beforeId) act.moveTask(page.id, dragState.fromProj, dragState.dragId, toProj, beforeId);
+      setDragState({ dragId: null, fromProj: null, overId: null, overProj: null });
+    },
+  };
+
+  const all = page.projects.flatMap((pr) => pr.tasks);
+  const open = all.filter((t) => !t.done).length;
+  const overdue = all.filter((t) => !t.done && t.due && t.due < rel(0)).length;
+  const done = all.filter((t) => t.done).length;
+  const L = weekStats(page, 0);
+
+  const addProject = () => {
+    const v = projName.trim();
+    if (v) act.addProject(page.id, v);
+    setProjName('');
+    setAddingProj(false);
+  };
+
+  return (
+    <div className="space">
+      <div className="space-head">
+        <div>
+          <div className="space-kicker"><span className="dot" style={{ background: page.color }} />Space
+            <button className="link-btn link-danger" onClick={() => act.deletePage(page.id)}>Delete space</button>
+          </div>
+          <EditableTitle className="space-title" label="Space name" value={page.name} onSave={(v) => act.renamePage(page.id, v)} />
+        </div>
+        <div className="stats">
+          <div className="stat"><b>{open}</b><span>open</span></div>
+          <div className="stat"><b className="red">{overdue}</b><span>overdue</span></div>
+          <div className="stat"><b className="lime">{done}</b><span>done</span></div>
+        </div>
+      </div>
+
+      <button className="workload" onClick={() => act.openReport(page.id)}>
+        <div className="workload-left">
+          <div className="eyebrow-muted">Workload this week</div>
+          <div className="workload-level" style={{ color: L.color }}>{L.level} <span>{L.pct}%</span></div>
+        </div>
+        <div className="workload-mid">
+          <div className="workload-sub">{round1(L.need)} of 5 work days</div>
+          <div className="meter"><div style={{ width: Math.min(100, Math.round(L.pct / 1.2)) + '%', background: L.color }} /><i /></div>
+        </div>
+        <span className="btn-lime btn-pill">Report &amp; copy</span>
+      </button>
+      <p className="hint">Bars next to each task = how long it takes: 1 bar a few hours, 2 bars about a day, 3 bars 2–3 days. Tap to change. Drag tasks to reorder.</p>
+
+      <div className="projects">
+        {page.projects.map((pr) => (
+          <ProjectCard key={pr.id} page={page} project={pr} act={act} drag={drag}
+            draft={drafts[pr.id] || { text: '', due: '' }}
+            setDraft={(d) => setDrafts((all) => ({ ...all, [pr.id]: typeof d === 'function' ? d(all[pr.id] || { text: '', due: '' }) : d }))} />
+        ))}
+        <article className="project project-new">
+          {addingProj ? (
+            <div className="add-line">
+              <input autoFocus aria-label="New project name" placeholder="Project name" value={projName}
+                onChange={(e) => setProjName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') addProject(); if (e.key === 'Escape') setAddingProj(false); }} />
+              <button className="btn-lime" onClick={addProject}>Create</button>
+            </div>
+          ) : (
+            <button className="btn-ghost-plain" onClick={() => setAddingProj(true)}><Plus /> New project</button>
+          )}
+        </article>
+      </div>
+    </div>
+  );
+}
