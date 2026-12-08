@@ -2,6 +2,8 @@
 
 A sleek to-do app for people who juggle several jobs.
 
+**Live:** https://enirehtacs.github.io/to-done/
+
 - **Today** view: daily adventure quote, overdue / today / next 7 days, quick add with typed dates ("Call contractor fri")
 - **Spaces** (e.g. Architecture, Tuition Centre, Personal) with **projects** inside
 - Tick tasks off: they stay, greyed and crossed out, with the date you finished
