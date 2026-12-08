@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { fmt, parseQuick, rel } from '../lib/dates.js';
+import { byUrgency } from '../lib/data.js';
 import { round1, weekStats } from '../lib/workload.js';
 import TaskRow from './TaskRow.jsx';
 import { Calendar, Plus, Trash } from './Icons.jsx';
@@ -18,7 +19,7 @@ function EditableTitle({ value, onSave, className, label }) {
 function ProjectCard({ page, project, act, drag, draft, setDraft }) {
   const doneN = project.tasks.filter((t) => t.done).length;
   const pct = project.tasks.length ? Math.round((doneN / project.tasks.length) * 100) : 0;
-  const ordered = [...project.tasks.filter((t) => !t.done), ...project.tasks.filter((t) => t.done)];
+  const ordered = [...project.tasks].sort(byUrgency);
   const quick = [['Today', rel(0)], ['Tomorrow', rel(1)], ['Next week', rel(7)]];
   const custom = draft.due && !quick.some((q) => q[1] === draft.due);
 
@@ -126,7 +127,7 @@ export default function SpaceView({ page, act }) {
         </div>
         <span className="btn-lime btn-pill">Report &amp; copy</span>
       </button>
-      <p className="hint">Bars next to each task = how long it takes: 1 bar a few hours, 2 bars about a day, 3 bars 2–3 days. Tap to change. Drag tasks to reorder.</p>
+      <p className="hint">Bars next to each task = how long it takes: 1 bar a few hours, 2 bars about a day, 3 bars 2–3 days. Tap to change. Lists sort themselves: most urgent at the top. Drag a task onto another project to move it.</p>
 
       <div className="projects">
         {page.projects.map((pr) => (

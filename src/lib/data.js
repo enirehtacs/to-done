@@ -83,3 +83,15 @@ export function emptyData() {
     ],
   };
 }
+
+// Most urgent first: earliest due date (overdue rises to the top), then bigger jobs,
+// then undated tasks. Ties keep their current order. Done tasks go last, latest first.
+const SIZE_RANK = { hard: 0, med: 1, easy: 2 };
+export function byUrgency(a, b) {
+  if (a.done !== b.done) return a.done ? 1 : -1;
+  if (a.done) return (b.doneAt || '').localeCompare(a.doneAt || '');
+  const da = a.due || '9999-99-99';
+  const db = b.due || '9999-99-99';
+  if (da !== db) return da < db ? -1 : 1;
+  return SIZE_RANK[a.size || 'med'] - SIZE_RANK[b.size || 'med'];
+}

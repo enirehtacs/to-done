@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { QUOTES } from '../lib/data.js';
+import { QUOTES, byUrgency } from '../lib/data.js';
 import { DAY, diffDays, dueText, parseQuick, today0, todayIso } from '../lib/dates.js';
 import TaskRow from './TaskRow.jsx';
 import { Shuffle } from './Icons.jsx';
@@ -20,7 +20,7 @@ export default function TodayView({ data, act }) {
   const due = all.filter((x) => !x.t.done && x.t.due && diffDays(x.t.due) === 0);
   const soon = all.filter((x) => { const n = diffDays(x.t.due); return !x.t.done && x.t.due && n > 0 && n <= 7; });
   const doneToday = all.filter((x) => x.t.done && x.t.doneAt === tStr);
-  const byDue = (a, b) => (a.t.due < b.t.due ? -1 : 1);
+  const byDue = (a, b) => byUrgency(a.t, b.t);
 
   const groups = [
     { key: 'over', title: 'Overdue', cls: 'g-over', list: [...overdue].sort(byDue) },
