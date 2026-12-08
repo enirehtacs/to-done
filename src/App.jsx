@@ -3,7 +3,7 @@ import Sidebar from './components/Sidebar.jsx';
 import TodayView from './components/TodayView.jsx';
 import SpaceView from './components/SpaceView.jsx';
 import { ConfirmDialog, DatePicker, NoteModal, ReportModal } from './components/Modals.jsx';
-import { COLORS, emptyData, newTask, sampleData, uid } from './lib/data.js';
+import { COLORS, newTask, sampleData, stripTasks, uid } from './lib/data.js';
 import { diffDays, todayIso } from './lib/dates.js';
 import { exportBackup, loadData, loadUi, readBackup, saveData, saveUi } from './lib/storage.js';
 import { cloudEnabled, pullData, pushData, signIn, signOut, watchUser } from './lib/cloud.js';
@@ -79,6 +79,12 @@ export default function App() {
         }
         lastWritten.current = stored;
         const remote = docsToData(snap.docs);
+        if (remote.sample) {
+          // Old sample tasks saved to the account: clear them, keep the spaces, and save that back.
+          setData(stripTasks(remote));
+          setAcct('synced');
+          return;
+        }
         if (stable(remote.pages) !== stable(dataRef.current.pages) || remote.sample !== Boolean(dataRef.current.sample)) {
           applyingRemote.current = true;
           setData(remote);
@@ -184,8 +190,8 @@ export default function App() {
       .then((d) => setConfirm({ title: 'Restore this backup?', body: 'It replaces everything currently in the app.', yes: 'Restore', onYes: () => { setData(d); setView('today'); } }))
       .catch(() => setConfirm({ title: 'That file is not a to done. backup', body: 'Pick a .json file you downloaded from Backup & settings.', yes: 'OK', onYes: () => {} })),
     startFresh: () => setConfirm({
-      title: 'Start fresh?', body: 'This clears every space, project and task and gives you two empty spaces. Download a backup first if you want to keep anything.', yes: 'Clear everything',
-      onYes: () => { setData(emptyData()); setView('today'); },
+      title: 'Clear all tasks?', body: 'Every task is deleted. Your spaces and project names stay. Download a backup first if you want to keep anything.', yes: 'Clear tasks',
+      onYes: () => { setData((d) => stripTasks(d)); setView('today'); },
     }),
     loadSample: () => setConfirm({
       title: 'Load the sample tasks?', body: 'They replace what is in the app now.', yes: 'Load samples',

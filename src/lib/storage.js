@@ -1,4 +1,4 @@
-import { sampleData } from './data.js';
+import { sampleData, stripTasks } from './data.js';
 
 const KEY = 'todone.v1';
 const UI_KEY = 'todone.ui.v1';
@@ -8,10 +8,10 @@ export function loadData() {
     const raw = localStorage.getItem(KEY);
     if (raw) {
       const d = JSON.parse(raw);
-      if (d && Array.isArray(d.pages)) return d;
+      if (d && Array.isArray(d.pages)) return d.sample ? stripTasks(d) : d;
     }
   } catch { /* ignore */ }
-  return sampleData();
+  return stripTasks(sampleData());
 }
 
 export function saveData(data) {

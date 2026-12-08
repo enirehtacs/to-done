@@ -68,6 +68,11 @@ export function sampleData() {
   };
 }
 
+// Same spaces and projects, no tasks.
+export function stripTasks(d) {
+  return { ...d, sample: false, pages: d.pages.map((p) => ({ ...p, projects: p.projects.map((pr) => ({ ...pr, tasks: [] })) })) };
+}
+
 export function emptyData() {
   return {
     version: 1,

@@ -49,7 +49,7 @@ export default function TodayView({ data, act }) {
       {data.sample && (
         <div className="sample-banner">
           These are sample tasks so you can see how it works.
-          <button className="btn-lime btn-sm" onClick={act.startFresh}>Start fresh with my own</button>
+          <button className="btn-lime btn-sm" onClick={act.startFresh}>Clear tasks, keep my spaces</button>
         </div>
       )}
 

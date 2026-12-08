@@ -91,7 +91,7 @@ export default function Sidebar({ data, view, setView, open, setOpen, todayCount
             <button onClick={() => fileRef.current && fileRef.current.click()}>Restore from backup</button>
             <input ref={fileRef} type="file" accept="application/json" hidden onChange={(e) => { const f = e.target.files[0]; if (f) act.importBackup(f); e.target.value = ''; }} />
             <button onClick={act.loadSample}>Load sample tasks</button>
-            <button className="danger" onClick={act.startFresh}>Start fresh (clear everything)</button>
+            <button className="danger" onClick={act.startFresh}>Clear all tasks (keep spaces &amp; projects)</button>
           </div>
         )}
       </div>
