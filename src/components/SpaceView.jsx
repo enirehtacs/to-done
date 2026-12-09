@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { useFlip } from '../lib/useFlip.js';
 import { fmt, parseQuick, rel } from '../lib/dates.js';
 import { BAR_COLOR, byUrgency } from '../lib/data.js';
 import { round1, weekStats } from '../lib/workload.js';
@@ -54,6 +55,8 @@ function ProjectCard({ page, project, act, drag, draft, setDraft }) {
   const doneN = project.tasks.filter((t) => t.done).length;
   const pct = project.tasks.length ? Math.round((doneN / project.tasks.length) * 100) : 0;
   const ordered = [...project.tasks].sort(byUrgency);
+  const listRef = useRef(null);
+  useFlip(listRef);
   const quick = [['Today', rel(0)], ['Tomorrow', rel(1)], ['Next week', rel(7)]];
   const custom = draft.due && !quick.some((q) => q[1] === draft.due);
 
@@ -77,7 +80,7 @@ function ProjectCard({ page, project, act, drag, draft, setDraft }) {
       </div>
       <div className="progress"><div style={{ width: pct + '%', background: page.color }} /></div>
 
-      <ul className="task-list">
+      <ul className="task-list" ref={listRef}>
         {ordered.map((t) => <TaskRow key={t.id} page={page} project={project} task={t} act={act} drag={drag} />)}
       </ul>
       {!project.tasks.length && <div className="empty-sm">Empty. Enjoy it while it lasts.</div>}

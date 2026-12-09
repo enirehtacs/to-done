@@ -1,9 +1,16 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import { useFlip } from '../lib/useFlip.js';
 import { byUrgency, quoteFor } from '../lib/data.js';
 import { DAY, diffDays, dueText, parseQuick, today0, todayIso } from '../lib/dates.js';
 import TaskRow from './TaskRow.jsx';
 import AddToHome from './AddToHome.jsx';
 import { Shuffle } from './Icons.jsx';
+
+function FlipList({ children }) {
+  const ref = useRef(null);
+  useFlip(ref);
+  return <ul className="list-card" ref={ref}>{children}</ul>;
+}
 
 function Welcome({ act }) {
   const [name, setName] = useState('');
@@ -110,9 +117,9 @@ export default function TodayView({ data, act, seed, vibes }) {
       {groups.map((g) => (
         <section key={g.key} className={'group ' + g.cls}>
           <div className="group-head"><span className="group-dot" /><h2>{g.title}</h2><span className="group-count">{g.list.length}</span></div>
-          <ul className="list-card">
+          <FlipList>
             {g.list.map((x) => <TaskRow key={x.t.id} page={x.p} project={x.pr} task={x.t} act={act} showWhere />)}
-          </ul>
+          </FlipList>
         </section>
       ))}
 

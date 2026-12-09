@@ -117,7 +117,7 @@ input::placeholder { color: #7A7A84; }
 .g-today h2 { color: var(--lime); } .g-today .group-dot { background: var(--lime); }
 .g-soon h2 { color: var(--text-2); } .g-soon .group-dot { background: #6E6E78; }
 .g-done h2 { color: var(--muted); } .g-done .group-dot { background: #4A4A53; }
-.list-card { margin: 0; list-style: none; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 4px 12px 4px 16px; }
+.list-card { position: relative; margin: 0; list-style: none; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 4px 12px 4px 16px; }
 .list-card .task { min-height: 54px; }
 .list-card .task-text { font-size: 15px; }
 .empty-big { border: 1px dashed var(--line-3); border-radius: 14px; padding: 40px; text-align: center; color: var(--muted); font-size: 15px; }
@@ -229,8 +229,8 @@ input::placeholder { color: #7A7A84; }
 .a2hs-glyph { display: inline-flex; vertical-align: -3px; color: #4F9CFF; }
 
 /* ---------- task row ---------- */
-.task-list { margin: 0; padding: 0; list-style: none; }
-.task { display: flex; align-items: center; gap: 6px; min-height: 48px; border-bottom: 1px solid #1E1E23; border-top: 2px solid transparent; }
+.task-list { margin: 0; padding: 0; list-style: none; position: relative; }
+.task { position: relative; background: var(--card); display: flex; align-items: center; gap: 6px; min-height: 48px; border-bottom: 1px solid #1E1E23; border-top: 2px solid transparent; }
 .task:last-child { border-bottom: 0; }
 .task.is-draggable { cursor: grab; }
 .task.is-dragging { opacity: 0.35; }

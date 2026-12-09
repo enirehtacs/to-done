@@ -33,6 +33,7 @@ export default function TaskRow({ page, project, task, act, showWhere, drag }) {
 
   return (
     <li
+      data-flip={task.id}
       className={'task' + (task.done ? ' is-done' : '') + (drag ? ' is-draggable' : '') + (drag && drag.dragId === task.id ? ' is-dragging' : '') + (dropping ? ' is-drop-target' : '')}
       {...dragProps}
     >

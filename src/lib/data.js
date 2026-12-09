@@ -204,14 +204,14 @@ export function emptyData() {
   return { version: 1, sample: false, pages: [] };
 }
 
-// Most urgent first: earliest due date (overdue rises to the top), then bigger jobs,
-// then undated tasks. Ties keep their current order. Done tasks go last, latest first.
-const SIZE_RANK = { hard: 0, med: 1, easy: 2, xs: 3 };
+// Most urgent first: earliest due date (overdue rises to the top), then undated tasks.
+// Tasks due the same day keep the order they were added in, so changing a task's
+// size never moves it. Done tasks go last, latest first.
 export function byUrgency(a, b) {
   if (a.done !== b.done) return a.done ? 1 : -1;
   if (a.done) return (b.doneAt || '').localeCompare(a.doneAt || '');
   const da = a.due || '9999-99-99';
   const db = b.due || '9999-99-99';
   if (da !== db) return da < db ? -1 : 1;
-  return SIZE_RANK[a.size || 'med'] - SIZE_RANK[b.size || 'med'];
+  return 0;
 }
