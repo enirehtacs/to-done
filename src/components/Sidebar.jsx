@@ -74,15 +74,11 @@ export default function Sidebar({ data, view, setView, open, setOpen, todayCount
             }[cloud.acct]}
           </div>
         )}
-        {cloud.enabled && (
-          cloud.user ? (
-            <div className="sync-line">
-              <span className="sync-dot" /> Synced as {cloud.user.email}
-              <button className="link-btn" onClick={cloud.signOut}>Sign out</button>
-            </div>
-          ) : (
-            <button className="btn-ghost w-full" onClick={cloud.signIn}>Sign in with Google to sync</button>
-          )
+        {cloud.enabled && cloud.user && (
+          <div className="sync-line">
+            <span className="sync-dot" /><span className="ellipsis">{cloud.user.email}</span>
+            <button className="link-btn" onClick={cloud.signOut}>Sign out</button>
+          </div>
         )}
         {desktop.state === 'available' && (
           <button className="btn-ghost w-full desk-btn" onClick={desktop.install}>Install as desktop app</button>

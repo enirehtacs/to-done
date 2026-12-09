@@ -1,13 +1,16 @@
-// Optional cloud sync with Firebase (free Spark plan).
-// If the VITE_FIREBASE_* values are not set, the app runs in local-only mode.
+// Email login + sync with Firebase (free Spark plan).
+// Paste the project's web config into src/firebaseConfig.js (it is safe to publish).
+// The single-file build used inside Claude skips this and uses the Claude account instead.
+import fileCfg from '../firebaseConfig.js';
+
 const cfg = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
-  appId: import.meta.env.VITE_FIREBASE_APP_ID,
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || fileCfg.apiKey,
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || fileCfg.authDomain,
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || fileCfg.projectId,
+  appId: import.meta.env.VITE_FIREBASE_APP_ID || fileCfg.appId,
 };
 
-export const cloudEnabled = Boolean(cfg.apiKey && cfg.projectId);
+export const cloudEnabled = import.meta.env.MODE !== 'single' && Boolean(cfg.apiKey && cfg.projectId);
 
 let fb = null;
 async function getFb() {
@@ -31,8 +34,22 @@ export async function watchUser(cb) {
 
 export async function signIn() {
   const f = await getFb();
-  if (!f) return;
   await f.authMod.signInWithPopup(f.auth, new f.authMod.GoogleAuthProvider());
+}
+
+export async function signInEmail(email, password) {
+  const f = await getFb();
+  await f.authMod.signInWithEmailAndPassword(f.auth, email.trim(), password);
+}
+
+export async function signUpEmail(email, password) {
+  const f = await getFb();
+  await f.authMod.createUserWithEmailAndPassword(f.auth, email.trim(), password);
+}
+
+export async function resetPassword(email) {
+  const f = await getFb();
+  await f.authMod.sendPasswordResetEmail(f.auth, email.trim());
 }
 
 export async function signOut() {
@@ -49,4 +66,24 @@ export async function pullData(uid) {
 export async function pushData(uid, data) {
   const f = await getFb();
   await f.store.setDoc(f.store.doc(f.db, 'users', uid), { data, updatedAt: Date.now() });
+}
+
+// Plain-English versions of Firebase's error codes.
+export function authMessage(err) {
+  const code = (err && err.code) || '';
+  const map = {
+    'auth/invalid-email': 'That email address doesn’t look right.',
+    'auth/missing-password': 'Type a password.',
+    'auth/weak-password': 'Use at least 6 characters for the password.',
+    'auth/email-already-in-use': 'There’s already an account with this email. Sign in instead.',
+    'auth/invalid-credential': 'Email or password is wrong.',
+    'auth/wrong-password': 'Email or password is wrong.',
+    'auth/user-not-found': 'No account with this email yet. Create one instead.',
+    'auth/too-many-requests': 'Too many tries. Wait a minute and try again.',
+    'auth/network-request-failed': 'No internet connection.',
+    'auth/popup-closed-by-user': 'Google sign-in was closed before it finished.',
+    'auth/operation-not-allowed': 'This sign-in method isn’t switched on in Firebase yet.',
+    'auth/unauthorized-domain': 'This website isn’t on Firebase’s list of authorised domains yet.',
+  };
+  return map[code] || (err && err.message) || 'Something went wrong. Try again.';
 }

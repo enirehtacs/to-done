@@ -1,11 +1,33 @@
 import { useMemo, useState } from 'react';
-import { QUOTES, byUrgency } from '../lib/data.js';
+import { byUrgency, quoteFor } from '../lib/data.js';
 import { DAY, diffDays, dueText, parseQuick, today0, todayIso } from '../lib/dates.js';
 import TaskRow from './TaskRow.jsx';
 import AddToHome from './AddToHome.jsx';
 import { Shuffle } from './Icons.jsx';
 
-export default function TodayView({ data, act }) {
+function Welcome({ act }) {
+  const [name, setName] = useState('');
+  const make = (v) => { const t = (v || '').trim(); if (t) act.addPage(t); };
+  return (
+    <div className="welcome">
+      <h2>Let’s set you up</h2>
+      <p>Make a <b>space</b> for each part of your life, like a job, a side hustle or just “Life”. Then add projects and tasks inside it.</p>
+      <div className="add-line">
+        <input autoFocus aria-label="Name your first space" placeholder="Name your first space" value={name}
+          onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') make(name); }} />
+        <button className="btn-lime" onClick={() => make(name)}>Create</button>
+      </div>
+      <div className="welcome-ideas">
+        <span>Ideas:</span>
+        {['Work', 'Side hustle', 'Study', 'Personal', 'Travel plans'].map((s) => (
+          <button key={s} className="date-pill" onClick={() => make(s)}>{s}</button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export default function TodayView({ data, act, seed }) {
   const [shift, setShift] = useState(0);
   const [text, setText] = useState('');
   const [target, setTarget] = useState('');
@@ -31,7 +53,7 @@ export default function TodayView({ data, act }) {
   ].filter((g) => g.list.length);
 
   const dayN = Math.floor(today0().getTime() / DAY);
-  const quote = QUOTES[(((dayN + shift) % QUOTES.length) + QUOTES.length) % QUOTES.length];
+  const quote = quoteFor(seed, dayN, shift);
 
   const targets = [];
   data.pages.forEach((p) => p.projects.forEach((pr) => targets.push({ value: p.id + '|' + pr.id, label: p.name + ' · ' + pr.name })));
@@ -65,6 +87,9 @@ export default function TodayView({ data, act }) {
         </figcaption>
       </figure>
 
+      {!data.pages.length && <Welcome act={act} />}
+
+      {data.pages.length > 0 && <>
       <div className="pills">
         <span className="pill pill-over">{overdue.length} overdue</span>
         <span className="pill pill-today">{due.length} due today</span>
@@ -91,7 +116,9 @@ export default function TodayView({ data, act }) {
         </section>
       ))}
 
-      {!groups.length && <div className="empty-big">Nothing due this week. Suspiciously calm. Go jump off something (safely).</div>}
+      </>}
+
+      {data.pages.length > 0 && !groups.length && <div className="empty-big">Nothing due this week. Suspiciously calm. Go jump off something (safely).</div>}
     </div>
   );
 }

@@ -26,7 +26,45 @@ export const QUOTES = [
   { text: 'Collect stamps in your passport, not dust on your dreams.', by: 'to done.' },
   { text: 'Because it is there.', by: 'George Mallory, on why climb Everest' },
   { text: 'Do the boring stuff fast so you can do the wild stuff longer.', by: 'to done.' },
+  { text: 'Twenty bucks and a bus ticket is a perfectly good plan.', by: 'to done.' },
+  { text: 'Say yes now. Panic about logistics later.', by: 'to done.' },
+  { text: 'Nobody ever told a great story about the day they played it safe.', by: 'to done.' },
+  { text: 'Your inbox will survive. The sunset won’t wait.', by: 'to done.' },
+  { text: 'Clear the list, pack the bag, go find the edge of the map.', by: 'to done.' },
+  { text: 'Small tasks today, big mountains tomorrow.', by: 'to done.' },
+  { text: 'Feral focus until five. Then pure chaos.', by: 'to done.' },
+  { text: 'You are one ticked box closer to a one-way ticket.', by: 'to done.' },
+  { text: 'Brave is just scared with its shoes on.', by: 'to done.' },
+  { text: 'Wander first. Explain later.', by: 'to done.' },
+  { text: 'The best views come after the hardest climbs.', by: 'Proverb' },
+  { text: 'Not all who hesitate get to go.', by: 'to done.' },
+  { text: 'Do it scared. Do it badly. Just do it today.', by: 'to done.' },
+  { text: 'Plot twist: you actually finish everything.', by: 'to done.' },
 ];
+
+// Each person gets their own order: same day, different quote for different people.
+function hashStr(s) {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+export function personalSeed(id) {
+  if (id) return hashStr(id);
+  try {
+    let s = localStorage.getItem('todone.seed');
+    if (!s) { s = Math.random().toString(36).slice(2); localStorage.setItem('todone.seed', s); }
+    return hashStr(s);
+  } catch { return 0; }
+}
+export function quoteFor(seed, dayN, shift = 0) {
+  const n = QUOTES.length;
+  // A different step per person walks through every quote before repeating.
+  const steps = [1, 3, 7, 9, 11, 13, 17, 19, 21, 23, 27, 29].filter((k) => n % k !== 0 && gcd(k, n) === 1);
+  const step = steps[seed % steps.length] || 1;
+  const i = (((seed % n) + (dayN + shift) * step) % n + n) % n;
+  return QUOTES[i];
+}
+function gcd(a, b) { return b ? gcd(b, a % b) : a; }
 
 export function uid(prefix = 'id') {
   return prefix + '_' + Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4);
@@ -73,15 +111,15 @@ export function stripTasks(d) {
   return { ...d, sample: false, pages: d.pages.map((p) => ({ ...p, projects: p.projects.map((pr) => ({ ...pr, tasks: [] })) })) };
 }
 
+// The old built-in starter spaces with nothing added. Treated as blank so new people never see them.
+export function isUntouchedStarter(d) {
+  const sig = (x) => x.pages.map((p) => p.name + ':' + p.projects.map((pr) => pr.name).join(',')).join('|');
+  const anyTasks = d.pages.some((p) => p.projects.some((pr) => pr.tasks.length));
+  return !anyTasks && d.pages.length > 0 && sig(d) === sig(sampleData());
+}
+
 export function emptyData() {
-  return {
-    version: 1,
-    sample: false,
-    pages: [
-      { id: uid('sp'), name: 'Work', color: COLORS[0], projects: [{ id: uid('pr'), name: 'My first project', tasks: [] }] },
-      { id: uid('sp'), name: 'Personal', color: COLORS[2], projects: [{ id: uid('pr'), name: 'Life admin', tasks: [] }] },
-    ],
-  };
+  return { version: 1, sample: false, pages: [] };
 }
 
 // Most urgent first: earliest due date (overdue rises to the top), then bigger jobs,

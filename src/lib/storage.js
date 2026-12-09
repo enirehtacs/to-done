@@ -1,21 +1,25 @@
-import { sampleData, stripTasks } from './data.js';
+import { emptyData, isUntouchedStarter, stripTasks } from './data.js';
 
 const KEY = 'todone.v1';
 const UI_KEY = 'todone.ui.v1';
 
-export function loadData() {
+// scope = the signed-in person's id (email login), or none for this browser only.
+export function loadData(scope, fallback = emptyData) {
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = localStorage.getItem(scope ? KEY + '.' + scope : KEY);
     if (raw) {
       const d = JSON.parse(raw);
-      if (d && Array.isArray(d.pages)) return d.sample ? stripTasks(d) : d;
+      if (d && Array.isArray(d.pages)) {
+        const clean = d.sample ? stripTasks(d) : d;
+        return isUntouchedStarter(clean) ? emptyData() : clean;
+      }
     }
   } catch { /* ignore */ }
-  return stripTasks(sampleData());
+  return typeof fallback === 'function' ? fallback() : fallback;
 }
 
-export function saveData(data) {
-  try { localStorage.setItem(KEY, JSON.stringify(data)); } catch { /* storage full or blocked */ }
+export function saveData(data, scope) {
+  try { localStorage.setItem(scope ? KEY + '.' + scope : KEY, JSON.stringify(data)); } catch { /* storage full or blocked */ }
 }
 
 export function loadUi() {

@@ -11,7 +11,8 @@ A sleek to-do app for people who juggle several jobs.
 - Post-it notes on any task
 - Time bars per task (1 = a few hours, 2 = about a day, 3 = 2–3 days)
 - **Weekly workload** per space ("Busy · 84% of 5 work days") with a copy-ready report in Pro or Casual tone
-- Saves in your browser automatically; optional Google sign-in to sync across devices (free Firebase)
+- Email login (free Firebase): everyone gets their own private, blank space on any device
+- A personal daily quote: different for each person, every day
 - Backup / restore as a file
 
 ## Run it on your computer
@@ -22,26 +23,23 @@ npm run dev
 ```
 Open the link it prints (usually http://localhost:5173).
 
-## Turn on sync across devices (free, optional)
+## Turn on email login (free)
 
-Without this, the app still works and saves in your browser. With it, you sign in with Google and your tasks follow you to any device. Firebase's free "Spark" plan needs no credit card.
+With login on, the site opens on a sign-in screen. Each person signs up with their email and password (or Google) and gets their own private, blank space that follows them to any device. Without it, the app still works but saves in each browser only. Firebase's free "Spark" plan needs no credit card.
 
-1. Go to https://console.firebase.google.com → **Add project** → give it a name → you can turn Google Analytics off.
-2. In the project: **Build → Authentication → Get started → Google → Enable → Save.**
-3. **Build → Firestore Database → Create database** → pick a location (e.g. `asia-southeast1` for Singapore) → start in **production mode**.
-4. In Firestore → **Rules**, paste the contents of `firestore.rules` from this folder → **Publish**. (This makes sure each person can only see their own tasks.)
-5. **Project settings (gear icon) → General → Your apps → Web (`</>`)** → register an app (no hosting needed). Copy the values from the `firebaseConfig` it shows.
-6. Copy `.env.example` to a new file called `.env` and paste the values in.
-7. When you put the site online, add its domain under **Authentication → Settings → Authorized domains** (e.g. `yourname.github.io`).
-
-Restart `npm run dev`. A **Sign in with Google to sync** button appears at the bottom of the sidebar.
+1. Go to https://console.firebase.google.com → **Create a project** → name it (e.g. `to-done`) → you can turn Google Analytics off.
+2. **Build → Authentication → Get started.** Turn on **Email/Password** (first switch only) → Save. Optionally also turn on **Google**.
+3. **Authentication → Settings → Authorized domains → Add domain:** `enirehtacs.github.io`
+4. **Build → Firestore Database → Create database** → location `asia-southeast1 (Singapore)` → **Start in production mode**.
+5. In Firestore → **Rules**, replace everything with the contents of `firestore.rules` from this repo → **Publish**. This makes sure each person can only ever read their own tasks.
+6. **Project settings (gear icon) → General → Your apps → Web (`</>`)** → give it a nickname → **Register app**. It shows a `firebaseConfig` block.
+7. Copy `apiKey`, `authDomain`, `projectId` and `appId` into `src/firebaseConfig.js` and push. These values are meant to be public; the rules from step 5 are what protect the data.
 
 ## Put it online with GitHub Pages (free)
 
 1. Create a new GitHub repo (e.g. `to-done`) and push this folder to it.
 2. In the repo: **Settings → Pages → Source: GitHub Actions.**
-3. If you set up Firebase: **Settings → Secrets and variables → Actions → New repository secret**, add each `VITE_FIREBASE_…` value from your `.env` with the same name.
-4. Push to `main`. The workflow in `.github/workflows/deploy.yml` builds and publishes it to `https://<your-username>.github.io/to-done/`.
+3. Push to `main`. The workflow in `.github/workflows/deploy.yml` builds and publishes it to `https://<your-username>.github.io/to-done/`.
 
 ## Other commands
 
@@ -64,7 +62,9 @@ src/
     data.js               quotes, sample tasks, task sizes
     workload.js           weekly workload maths and report text
     storage.js            browser saving, backup file
-    cloud.js              Firebase sign-in and sync (only if .env is filled in)
+    cloud.js              Firebase email login and sync (only if firebaseConfig.js is filled in)
+  components/LoginScreen.jsx   sign in / create account / reset password
+  firebaseConfig.js       paste your Firebase web config here
   styles.css              all styling
 ```
 

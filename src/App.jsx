@@ -3,15 +3,18 @@ import Sidebar from './components/Sidebar.jsx';
 import TodayView from './components/TodayView.jsx';
 import SpaceView from './components/SpaceView.jsx';
 import { ConfirmDialog, DatePicker, NoteModal, ReportModal } from './components/Modals.jsx';
-import { COLORS, newTask, sampleData, stripTasks, uid } from './lib/data.js';
+import { COLORS, emptyData, newTask, personalSeed, sampleData, stripTasks, uid } from './lib/data.js';
 import { diffDays, todayIso } from './lib/dates.js';
 import { exportBackup, loadData, loadUi, readBackup, saveData, saveUi } from './lib/storage.js';
-import { cloudEnabled, pullData, pushData, signIn, signOut, watchUser } from './lib/cloud.js';
+import { cloudEnabled, pullData, pushData, signOut, watchUser } from './lib/cloud.js';
+import LoginScreen from './components/LoginScreen.jsx';
 import { connectClaude, dataToDocs, docsToData, stable } from './lib/claudeSync.js';
 import { drawIcon, getDesktop } from './lib/desktop.js';
 
 export default function App() {
-  const [data, setData] = useState(loadData);
+  // With email login on, nothing loads until we know who is signed in.
+  const [data, setData] = useState(() => (cloudEnabled ? emptyData() : loadData()));
+  const [auth, setAuth] = useState(cloudEnabled ? 'loading' : 'none'); // none | loading | out | in
   const uiInit = useMemo(() => loadUi(), []);
   const [view, setView] = useState('today');
   const [navOpen, setNavOpen] = useState(() => (typeof uiInit.navOpen === 'boolean' ? uiInit.navOpen : window.innerWidth > 700));
@@ -112,7 +115,8 @@ export default function App() {
 
   // Save locally on every change; push to the account / cloud shortly after.
   useEffect(() => {
-    saveData(data);
+    if (cloudEnabled) { if (user) saveData(data, user.uid); }
+    else saveData(data);
     if (applyingRemote.current) { applyingRemote.current = false; }
     else if (conn.current && remoteReady.current) {
       const t = setTimeout(() => queueSync(data), 600);
@@ -124,22 +128,41 @@ export default function App() {
   }, [data, user, queueSync]);
   useEffect(() => { saveUi({ navOpen, tone }); }, [navOpen, tone]);
 
-  // Cloud sign-in: pull the saved copy, or upload this device's tasks the first time.
+  // Email login: each person gets their own private copy. Signed out = nothing shown.
   useEffect(() => {
+    if (!cloudEnabled) return undefined;
     let stop = () => {};
     watchUser(async (u) => {
       syncReady.current = false;
+      if (!u) { setUser(null); setData(emptyData()); setView('today'); setAuth('out'); return; }
       setUser(u);
-      if (!u) return;
+      setData(loadData(u.uid)); // this person's copy on this device, while the account loads
+      setAuth('in');
       try {
         const remote = await pullData(u.uid);
         if (remote && Array.isArray(remote.pages)) setData(remote);
-        else await pushData(u.uid, data);
-      } catch { /* offline: keep local */ }
+        else {
+          // Brand-new account. If this browser has tasks from before logins existed, offer to bring them in.
+          let offered = false;
+          try { offered = localStorage.getItem('todone.legacyOffered') === '1'; } catch { /* ignore */ }
+          const old = offered ? null : loadData(null, null);
+          const hasTasks = old && old.pages && old.pages.some((p) => p.projects.some((pr) => pr.tasks.length));
+          if (hasTasks) { try { localStorage.setItem('todone.legacyOffered', '1'); } catch { /* ignore */ } }
+          const fresh = loadData(u.uid);
+          await pushData(u.uid, fresh);
+          if (hasTasks) {
+            setConfirm({
+              title: 'Bring your tasks into this account?',
+              body: 'This browser has tasks saved from before you signed in. Add them to your new account?',
+              yes: 'Bring them in',
+              onYes: () => { setData(old.sample ? stripTasks(old) : old); try { localStorage.removeItem('todone.v1'); } catch { /* ignore */ } },
+            });
+          }
+        }
+      } catch { /* offline: keep this device's copy */ }
       syncReady.current = true;
     }).then((s) => { stop = s; });
     return () => stop();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // ---------- data updates ----------
@@ -216,6 +239,7 @@ export default function App() {
   }), [edit, data]);
 
   // ---------- derived ----------
+  const seed = useMemo(() => personalSeed(user ? user.uid : null), [user]);
   const page = data.pages.find((p) => p.id === view);
 
   let todayCount = 0;
@@ -243,17 +267,19 @@ export default function App() {
 
   const cloud = {
     acct,
-    enabled: cloudEnabled && acct === 'off',
+    enabled: cloudEnabled,
     user,
-    signIn: () => signIn().catch((e) => setConfirm({ title: 'Sign-in failed', body: e.message, yes: 'OK', onYes: () => {} })),
     signOut: () => signOut(),
   };
+
+  if (auth === 'loading') return <div className="splash"><div className="logo"><span className="logo-to">to</span> done<span className="logo-dot">.</span></div></div>;
+  if (auth === 'out') return <div className="app"><LoginScreen /></div>;
 
   return (
     <div className="app">
       <Sidebar data={data} view={view} setView={setView} open={navOpen} setOpen={setNavOpen} todayCount={todayCount} act={act} cloud={cloud} desktop={desktop} />
       <main className="main">
-        {page ? <SpaceView key={page.id} page={page} act={act} /> : <TodayView data={data} act={act} />}
+        {page ? <SpaceView key={page.id} page={page} act={act} /> : <TodayView data={data} act={act} seed={seed} />}
       </main>
 
       {note && <NoteModal page={note.p} project={note.pr} task={note.t} act={act} onClose={() => setNoteFor(null)} />}
