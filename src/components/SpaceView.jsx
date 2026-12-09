@@ -1,15 +1,15 @@
 import { useState } from 'react';
 import { fmt, parseQuick, rel } from '../lib/dates.js';
-import { byUrgency } from '../lib/data.js';
+import { BAR_COLOR, byUrgency } from '../lib/data.js';
 import { round1, weekStats } from '../lib/workload.js';
 import TaskRow from './TaskRow.jsx';
 import { Calendar, Plus, Trash } from './Icons.jsx';
 
 const Bars = ({ n }) => {
-  const c = { 1: '#4FD18B', 2: '#FFC24B', 3: '#FF6B6B' }[n];
+  const c = BAR_COLOR[n - 1];
   return (
     <span className="bars" aria-hidden="true">
-      {[1, 2, 3].map((i) => <span key={i} style={{ height: 2 + i * 4, background: i <= n ? c : '#2E2E35' }} />)}
+      {[1, 2, 3, 4].map((i) => <span key={i} style={{ height: 2 + i * 3, background: i <= n ? c : '#2E2E35' }} />)}
     </span>
   );
 };
@@ -19,9 +19,10 @@ export function Legend() {
     <div className="legend" data-tour="legend" aria-label="How to read this page">
       <div className="legend-group">
         <span className="legend-title">Time</span>
-        <span className="legend-item"><Bars n={1} />Few hours</span>
-        <span className="legend-item"><Bars n={2} />1 day</span>
-        <span className="legend-item"><Bars n={3} />2–3 days</span>
+        <span className="legend-item"><Bars n={1} />&lt;1 hour</span>
+        <span className="legend-item"><Bars n={2} />Few hours</span>
+        <span className="legend-item"><Bars n={3} />1 day</span>
+        <span className="legend-item"><Bars n={4} />2–3 days</span>
         <span className="legend-note">tap bars to change</span>
       </div>
       <div className="legend-group">
@@ -156,7 +157,7 @@ export default function SpaceView({ page, act }) {
         </div>
         <div className="workload-mid">
           <div className="workload-sub">{round1(L.need)} of 5 work days</div>
-          <div className="meter"><div style={{ width: Math.min(100, Math.round(L.pct / 1.2)) + '%', background: L.color }} /><i /></div>
+          <div className="meter"><div style={{ width: Math.min(100, Math.round(L.pct / 1.5)) + '%', background: L.color }} /><i /></div>
         </div>
         <span className="btn-lime btn-pill">Report &amp; copy</span>
       </button>

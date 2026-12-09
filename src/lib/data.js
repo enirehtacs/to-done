@@ -14,11 +14,13 @@ export const PALETTE = [
 export const COLORS = ['#6E8BFF', '#FF9B50', '#4FD18B', '#B68CFF', '#FF7AA8', '#4FD1D9', '#FFD84F', '#FF6B6B'];
 
 // Time a task takes, in work days.
-export const SIZE_DAYS = { easy: 0.4, med: 1, hard: 2.5 };
-export const SIZE_NEXT = { easy: 'med', med: 'hard', hard: 'easy' };
-export const SIZE_NAME = { easy: 'A few hours', med: 'About a day', hard: '2–3 days' };
-export const SIZE_BARS = { easy: 1, med: 2, hard: 3 };
-export const SIZE_COLOR = { easy: '#4FD18B', med: '#FFC24B', hard: '#FF6B6B' };
+// xs = under an hour (an hour is about 1/8 of a work day).
+export const SIZE_DAYS = { xs: 0.1, easy: 0.4, med: 1, hard: 2.5 };
+export const SIZE_NEXT = { xs: 'easy', easy: 'med', med: 'hard', hard: 'xs' };
+export const SIZE_NAME = { xs: 'Under an hour', easy: 'A few hours', med: 'About a day', hard: '2–3 days' };
+export const SIZE_BARS = { xs: 1, easy: 2, med: 3, hard: 4 };
+export const SIZE_COLOR = { xs: '#4FD1D9', easy: '#4FD18B', med: '#FFC24B', hard: '#FF6B6B' };
+export const BAR_COLOR = ['#4FD1D9', '#4FD18B', '#FFC24B', '#FF6B6B'];
 
 const WILD = [
   { text: 'Life is either a daring adventure or nothing.', by: 'Helen Keller' },
@@ -204,7 +206,7 @@ export function emptyData() {
 
 // Most urgent first: earliest due date (overdue rises to the top), then bigger jobs,
 // then undated tasks. Ties keep their current order. Done tasks go last, latest first.
-const SIZE_RANK = { hard: 0, med: 1, easy: 2 };
+const SIZE_RANK = { hard: 0, med: 1, easy: 2, xs: 3 };
 export function byUrgency(a, b) {
   if (a.done !== b.done) return a.done ? 1 : -1;
   if (a.done) return (b.doneAt || '').localeCompare(a.doneAt || '');

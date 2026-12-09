@@ -24,7 +24,7 @@ export function NoteModal({ page, project, task, act, onClose }) {
         <textarea aria-label="Note" placeholder="Scribble something…" autoFocus value={task.note || ''}
           onChange={(e) => act.updateTask(page.id, project.id, task.id, { note: e.target.value })} />
         <div className="postit-foot">
-          <button className="postit-delete" onClick={() => { act.removeTask(page.id, project.id, task.id); onClose(); }}><Trash /> Delete task</button>
+          <button className="postit-delete" onClick={() => act.askDeleteTask(page.id, project.id, task, onClose)}><Trash /> Delete task</button>
           <button className="postit-done" onClick={onClose}>Stick it</button>
         </div>
       </div>
@@ -120,7 +120,7 @@ export function ReportModal({ page, tone, setTone, onClose }) {
           </div>
         </div>
 
-        <div className="meter meter-lg"><div style={{ width: Math.min(100, Math.round(w.pct / 1.2)) + '%', background: w.color }} /><i /></div>
+        <div className="meter meter-lg"><div style={{ width: Math.min(100, Math.round(w.pct / 1.5)) + '%', background: w.color }} /><i /></div>
 
         <div className="days">
           {w.days.map((d) => {

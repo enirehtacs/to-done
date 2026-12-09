@@ -9,7 +9,8 @@ A sleek to-do app for people who juggle several jobs.
 - Tick tasks off: they stay, greyed and crossed out, with the date you finished
 - Due-date calendar, click-to-rename, drag to reorder or move between projects
 - Post-it notes on any task
-- Time bars per task (1 = a few hours, 2 = about a day, 3 = 2–3 days)
+- Time bars per task (1 = under an hour, 2 = a few hours, 3 = about a day, 4 = 2–3 days)
+- Delete tasks you no longer need (with an "are you sure?")
 - **Weekly workload** per space ("Busy · 84% of 5 work days") with a copy-ready report in Pro or Casual tone
 - Email login (free Firebase): everyone gets their own private, blank space on any device
 - A personal daily quote: different for each person, every day
@@ -69,5 +70,5 @@ src/
 ```
 
 ### How the workload rating works
-Each open task due this week (plus anything overdue) adds its time: a few hours = 0.4 day, about a day = 1, 2–3 days = 2.5. The total is compared with a 5-day work week:
-under 60% Free · 60–80% Steady · 80–100% Busy · over 100% Swamped. The 80% line comes from queueing theory: past roughly 80% utilisation, waiting times for new work climb steeply.
+Each open task due this week (plus anything overdue) adds its time: under an hour = 0.1 day, a few hours = 0.4, about a day = 1, 2–3 days = 2.5. The total is compared with a 5-day work week:
+under 60% Free · 60–80% Steady · 80–100% Busy · 100–130% Swamped · over 130% Send help (called "Overloaded" in the Pro report). The 80% line comes from queueing theory: past roughly 80% utilisation, waiting times for new work climb steeply.

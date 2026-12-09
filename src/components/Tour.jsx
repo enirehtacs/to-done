@@ -10,14 +10,14 @@ function TaskAnatomy() {
       <div className="tour-demo-row">
         <span className="tour-col"><Badge n="1" /><span className="check-box"><Check /></span></span>
         <span className="tour-col tour-col-grow"><Badge n="2" /><span className="tour-demo-text">Send material board</span></span>
-        <span className="tour-col"><Badge n="3" /><span className="bars"><span style={{ height: 6, background: '#FFC24B' }} /><span style={{ height: 10, background: '#FFC24B' }} /><span style={{ height: 14, background: '#2E2E35' }} /></span></span>
+        <span className="tour-col"><Badge n="3" /><span className="bars"><span style={{ height: 5, background: '#FFC24B' }} /><span style={{ height: 8, background: '#FFC24B' }} /><span style={{ height: 11, background: '#FFC24B' }} /><span style={{ height: 14, background: '#2E2E35' }} /></span></span>
         <span className="tour-col"><Badge n="4" /><span className="tour-demo-note"><Note filled /></span></span>
         <span className="tour-col"><Badge n="5" /><span className="chip chip-today">Today</span></span>
       </div>
       <ol className="tour-demo-key">
         <li><b>Tick</b> when done. It stays, greyed and crossed out.</li>
         <li><b>Tap the name</b> to rename it.</li>
-        <li><b>Bars</b> = how long it takes. Tap to change.</li>
+        <li><b>Bars</b> = how long it takes, from under an hour to 2–3 days. Tap to change.</li>
         <li><b>Note</b> opens a post-it for details.</li>
         <li><b>Date</b> opens the calendar.</li>
       </ol>
@@ -32,8 +32,8 @@ function WorkloadDemo() {
         <div><span className="tour-demo-level">Busy</span> <span className="muted-sm">84%</span></div>
         <div className="muted-sm">4.2 of 5 work days</div>
       </div>
-      <div className="meter"><div style={{ width: '70%', background: '#FF9B50' }} /><i /></div>
-      <div className="tour-demo-scale"><span>Free</span><span>Steady</span><span>Busy</span><span>Swamped</span></div>
+      <div className="meter"><div style={{ width: '56%', background: '#FF9B50' }} /><i /></div>
+      <div className="tour-demo-scale"><span>Free</span><span>Steady</span><span>Busy</span><span>Swamped</span><span>Send help</span></div>
     </div>
   );
 }

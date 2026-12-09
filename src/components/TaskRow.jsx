@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { dueChip } from '../lib/dates.js';
 import { SIZE_BARS, SIZE_COLOR, SIZE_NAME, SIZE_NEXT } from '../lib/data.js';
-import { Check, Grip, Note } from './Icons.jsx';
+import { Check, Grip, Note, Trash } from './Icons.jsx';
 
 // One task line. Used in the Today list (showWhere) and inside project cards (draggable).
 export default function TaskRow({ page, project, task, act, showWhere, drag }) {
@@ -66,8 +66,8 @@ export default function TaskRow({ page, project, task, act, showWhere, drag }) {
         aria-label={'Time needed: ' + SIZE_NAME[size] + '. Change for ' + task.text}
         title={SIZE_NAME[size] + ' · click to change'}
       >
-        {[1, 2, 3].map((i) => (
-          <span key={i} style={{ height: 2 + i * 4, background: i <= bars ? barColor : '#2E2E35' }} />
+        {[1, 2, 3, 4].map((i) => (
+          <span key={i} style={{ height: 2 + i * 3, background: i <= bars ? barColor : '#2E2E35' }} />
         ))}
       </button>
 
@@ -81,6 +81,10 @@ export default function TaskRow({ page, project, task, act, showWhere, drag }) {
 
       <button className={'chip chip-' + chip.tone} onClick={() => act.openPicker({ mode: 'task', pageId: page.id, projId: project.id, taskId: task.id, label: task.text, due: task.due })} aria-label={'Change due date: ' + task.text + ' (' + chip.label + ')'}>
         {chip.label}
+      </button>
+
+      <button className="del-btn" onClick={() => act.askDeleteTask(page.id, project.id, task)} aria-label={'Delete task: ' + task.text} title="Delete task">
+        <Trash size={14} />
       </button>
     </li>
   );

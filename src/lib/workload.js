@@ -4,7 +4,9 @@ import { iso, today0, todayIso, shortD, toDate } from './dates.js';
 export const WORK_DAYS = 5;
 
 // Bands follow the "stay under ~80% utilisation" rule of thumb from queueing theory.
+// Above 130% is "Send help" (shown as "Overloaded" in the Pro report).
 export function levelFor(pct) {
+  if (pct > 130) return { level: 'Send help', color: '#FF4FA3' };
   if (pct > 100) return { level: 'Swamped', color: '#FF6B6B' };
   if (pct > 80) return { level: 'Busy', color: '#FF9B50' };
   if (pct >= 60) return { level: 'Steady', color: '#6E8BFF' };
@@ -66,7 +68,8 @@ export function weekText(w, tone, off) {
   const dStr = (x) => { x = r1(x); return x + (x === 1 ? ' day' : ' days'); };
 
   if (tone === 'pro') {
-    const L = [w.space + ': workload for ' + when + ' (' + range + ')', w.level + ': ' + r1(w.need) + ' of 5 work days (' + w.pct + '%)'];
+    const proLevel = w.level === 'Send help' ? 'Overloaded' : w.level;
+    const L = [w.space + ': workload for ' + when + ' (' + range + ')', proLevel + ': ' + r1(w.need) + ' of 5 work days (' + w.pct + '%)'];
     w.projs.forEach((P) => {
       if (!P.due.length && !P.over.length && !P.doneL.length) return;
       L.push('');
@@ -80,13 +83,14 @@ export function weekText(w, tone, off) {
       Steady: 'On track, with some room for small requests.',
       Busy: 'Near full. New requests may push dates back.',
       Swamped: 'Over capacity. New requests will need to wait, or dates will move.',
+      'Send help': 'Well over capacity. Something has to give: a deadline, the scope, or an extra pair of hands.',
     }[w.level];
     L.push('');
     L.push('Capacity: ' + cap);
     return L.join('\n');
   }
 
-  const vibe = { Free: 'pretty chill', Steady: 'manageable', Busy: 'a busy one', Swamped: 'absolutely cooked' }[w.level];
+  const vibe = { Free: 'pretty chill', Steady: 'manageable', Busy: 'a busy one', Swamped: 'absolutely cooked', 'Send help': 'a full-blown five-alarm fire. Send snacks, coffee and backup' }[w.level];
   let t = w.space + ' ' + when + ' is ' + vibe + ': ' + r1(w.need) + ' of 5 work days.';
   const big = w.projs.find((P) => P.need > 0);
   if (big) t += ' ' + big.name + ' is the big one.';

@@ -185,6 +185,13 @@ export default function App() {
     removeTask: (pageId, projId, taskId) => edit((d) => mapPage(d, pageId, (p) => mapProj(p, projId, (pr) => ({
       ...pr, tasks: pr.tasks.filter((t) => t.id !== taskId),
     })))),
+    askDeleteTask: (pageId, projId, task, after) => setConfirm({
+      title: 'Delete this task?', body: '“' + task.text + '” will be removed for good. To keep it as done instead, tick it off.', yes: 'Delete task',
+      onYes: () => {
+        edit((d) => mapPage(d, pageId, (p) => mapProj(p, projId, (pr) => ({ ...pr, tasks: pr.tasks.filter((t) => t.id !== task.id) }))));
+        if (after) after();
+      },
+    }),
     addTask: (pageId, projId, text, due) => edit((d) => mapPage(d, pageId, (p) => mapProj(p, projId, (pr) => {
       const i = pr.tasks.findIndex((t) => t.done);
       const tasks = [...pr.tasks];
