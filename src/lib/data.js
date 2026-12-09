@@ -20,7 +20,7 @@ export const SIZE_NAME = { easy: 'A few hours', med: 'About a day', hard: '2–3
 export const SIZE_BARS = { easy: 1, med: 2, hard: 3 };
 export const SIZE_COLOR = { easy: '#4FD18B', med: '#FFC24B', hard: '#FF6B6B' };
 
-export const QUOTES = [
+const WILD = [
   { text: 'Life is either a daring adventure or nothing.', by: 'Helen Keller' },
   { text: 'Book the flight. Figure out the rest mid-air.', by: 'to done.' },
   { text: 'A ship in harbour is safe, but that is not what ships are built for.', by: 'John A. Shedd' },
@@ -67,13 +67,82 @@ export function personalSeed(id) {
     return hashStr(s);
   } catch { return 0; }
 }
-export function quoteFor(seed, dayN, shift = 0) {
-  const n = QUOTES.length;
+const CALM = [
+  { text: 'A journey of a thousand miles begins with a single step.', by: 'Lao Tzu' },
+  { text: 'Adopt the pace of nature: her secret is patience.', by: 'Ralph Waldo Emerson' },
+  { text: 'Slow is fine. Stopped is fine too, for a bit.', by: 'to done.' },
+  { text: 'One thing at a time. That one first.', by: 'to done.' },
+  { text: 'Breathe out. The list will still be here in a minute.', by: 'to done.' },
+  { text: 'Quiet progress is still progress.', by: 'to done.' },
+  { text: 'Do less, but do it with your whole attention.', by: 'to done.' },
+  { text: 'You don’t have to rush to arrive.', by: 'to done.' },
+  { text: 'Clear desk, clear head, clear day.', by: 'to done.' },
+  { text: 'Not everything urgent is important. Choose.', by: 'to done.' },
+  { text: 'Rest is part of the work, not a break from it.', by: 'to done.' },
+  { text: 'Today only needs today’s effort.', by: 'to done.' },
+];
+const FOCUS = [
+  { text: 'Well begun is half done.', by: 'Aristotle' },
+  { text: 'Well done is better than well said.', by: 'Benjamin Franklin' },
+  { text: 'Lost time is never found again.', by: 'Benjamin Franklin' },
+  { text: 'Start before you feel ready. Ready is a myth.', by: 'to done.' },
+  { text: 'Eat the hardest task first. Dessert later.', by: 'to done.' },
+  { text: 'Finished beats perfect every single time.', by: 'to done.' },
+  { text: 'Phone face down. Timer on. Go.', by: 'to done.' },
+  { text: 'Small wins, stacked daily, become big ones.', by: 'to done.' },
+  { text: 'Decide once. Then stop deciding and do.', by: 'to done.' },
+  { text: 'Motivation follows action, not the other way round.', by: 'to done.' },
+  { text: 'Your future self is watching. Make it proud.', by: 'to done.' },
+  { text: 'Ten focused minutes beat an hour of half-trying.', by: 'to done.' },
+];
+const KIND = [
+  { text: 'You’re doing better than your to-do list says.', by: 'to done.' },
+  { text: 'Progress, not perfection.', by: 'to done.' },
+  { text: 'Be as kind to yourself as you are to your friends.', by: 'to done.' },
+  { text: 'Unfinished is not the same as failed.', by: 'to done.' },
+  { text: 'Some days the win is just showing up. That counts.', by: 'to done.' },
+  { text: 'You’re allowed to move a task to tomorrow.', by: 'to done.' },
+  { text: 'Celebrate the ticked boxes, not just the empty ones.', by: 'to done.' },
+  { text: 'Hard days end too.', by: 'to done.' },
+  { text: 'Drink water. Stretch. Then the next thing.', by: 'to done.' },
+  { text: 'You don’t have to earn rest.', by: 'to done.' },
+  { text: 'Gentle and consistent beats harsh and burnt out.', by: 'to done.' },
+  { text: 'Look how far you’ve already come.', by: 'to done.' },
+];
+const FUNNY = [
+  { text: 'Today’s plan: be productive. Backup plan: snacks.', by: 'to done.' },
+  { text: 'Adulting is just answering emails until you die. Answer one.', by: 'to done.' },
+  { text: 'You can’t spell “procrastinate” without “later”. Okay you can. Do it now anyway.', by: 'to done.' },
+  { text: 'Your to-do list called. It misses you.', by: 'to done.' },
+  { text: 'Coffee first. Opinions second. Tasks third.', by: 'to done.' },
+  { text: 'Tick a box. Feel like a god. Repeat.', by: 'to done.' },
+  { text: 'Be the reason the group chat says “wait you already did it?”', by: 'to done.' },
+  { text: 'Nothing is impossible. Some things are just due Friday.', by: 'to done.' },
+  { text: 'Work hard so your future dog can live a better life.', by: 'to done.' },
+  { text: 'If it takes two minutes, do it. If it takes two hours, snack first.', by: 'to done.' },
+  { text: 'Stressed is just desserts spelled backwards. Coincidence? Yes.', by: 'to done.' },
+  { text: 'Plot twist: the email was easy.', by: 'to done.' },
+];
+
+// Quote vibes people pick when they join.
+export const VIBES = [
+  { id: 'wild', name: 'Wild & adventurous', blurb: 'Travel, risk, say yes to chaos', quotes: WILD },
+  { id: 'focus', name: 'Focus & hustle', blurb: 'Get it done, no excuses', quotes: FOCUS },
+  { id: 'calm', name: 'Calm & grounded', blurb: 'Slow down, one thing at a time', quotes: CALM },
+  { id: 'kind', name: 'Kind & gentle', blurb: 'Go easy on yourself', quotes: KIND },
+  { id: 'funny', name: 'Make me laugh', blurb: 'Silly, a little unhinged', quotes: FUNNY },
+];
+export const QUOTES = WILD;
+
+export function quoteFor(seed, dayN, shift = 0, vibes) {
+  const picked = VIBES.filter((v) => (vibes && vibes.length ? vibes : ['wild']).includes(v.id));
+  const pool = (picked.length ? picked : [VIBES[0]]).flatMap((v) => v.quotes);
+  const n = pool.length;
   // A different step per person walks through every quote before repeating.
-  const steps = [1, 3, 7, 9, 11, 13, 17, 19, 21, 23, 27, 29].filter((k) => n % k !== 0 && gcd(k, n) === 1);
+  const steps = [1, 3, 7, 9, 11, 13, 17, 19, 21, 23, 27, 29].filter((k) => gcd(k, n) === 1);
   const step = steps[seed % steps.length] || 1;
   const i = (((seed % n) + (dayN + shift) * step) % n + n) % n;
-  return QUOTES[i];
+  return pool[i];
 }
 function gcd(a, b) { return b ? gcd(b, a % b) : a; }
 

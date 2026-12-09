@@ -31,12 +31,12 @@ export function docsToData(docs) {
   const pages = order.map((k) => spaces[k]).filter(Boolean);
   Object.keys(spaces).forEach((k) => { if (!order.includes(k)) pages.push(spaces[k]); });
   const m = meta && meta.exists ? meta.data() : {};
-  return { version: 1, sample: Boolean(m.sample), tourDone: Boolean(m.tourDone), pages };
+  return { version: 1, sample: Boolean(m.sample), tourDone: Boolean(m.tourDone), ...(Array.isArray(m.quoteVibes) ? { quoteVibes: m.quoteVibes } : {}), pages };
 }
 
 // What each document should contain for a given data object.
 export function dataToDocs(data) {
-  const out = { meta: { order: data.pages.map((p) => safeId(p.id)), sample: Boolean(data.sample), tourDone: Boolean(data.tourDone) } };
+  const out = { meta: { order: data.pages.map((p) => safeId(p.id)), sample: Boolean(data.sample), tourDone: Boolean(data.tourDone), ...(data.quoteVibes ? { quoteVibes: data.quoteVibes } : {}) } };
   data.pages.forEach((p) => { out[safeId(p.id)] = { space: p }; });
   return out;
 }

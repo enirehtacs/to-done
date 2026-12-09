@@ -27,7 +27,7 @@ function Welcome({ act }) {
   );
 }
 
-export default function TodayView({ data, act, seed }) {
+export default function TodayView({ data, act, seed, vibes }) {
   const [shift, setShift] = useState(0);
   const [text, setText] = useState('');
   const [target, setTarget] = useState('');
@@ -53,7 +53,7 @@ export default function TodayView({ data, act, seed }) {
   ].filter((g) => g.list.length);
 
   const dayN = Math.floor(today0().getTime() / DAY);
-  const quote = quoteFor(seed, dayN, shift);
+  const quote = quoteFor(seed, dayN, shift, vibes);
 
   const targets = [];
   data.pages.forEach((p) => p.projects.forEach((pr) => targets.push({ value: p.id + '|' + pr.id, label: p.name + ' · ' + pr.name })));

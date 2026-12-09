@@ -95,6 +95,7 @@ export default function Sidebar({ data, view, setView, open, setOpen, todayCount
             <button onClick={act.exportBackup}>Download backup</button>
             <button onClick={() => fileRef.current && fileRef.current.click()}>Restore from backup</button>
             <input ref={fileRef} type="file" accept="application/json" hidden onChange={(e) => { const f = e.target.files[0]; if (f) act.importBackup(f); e.target.value = ''; }} />
+            <button onClick={() => { setMenu(false); act.changeVibe(); }}>Change quote vibe</button>
             <button onClick={() => { setMenu(false); act.startTour(); }}>Show the tour again</button>
             <button onClick={act.loadSample}>Load sample tasks</button>
             <button className="danger" onClick={act.startFresh}>Clear all tasks (keep spaces &amp; projects)</button>

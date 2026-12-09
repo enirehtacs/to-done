@@ -9,6 +9,7 @@ import { exportBackup, loadData, loadUi, readBackup, saveData, saveUi } from './
 import { cloudEnabled, pullData, pushData, signOut, watchUser } from './lib/cloud.js';
 import LoginScreen from './components/LoginScreen.jsx';
 import Tour from './components/Tour.jsx';
+import VibePicker from './components/VibePicker.jsx';
 import { connectClaude, dataToDocs, docsToData, stable } from './lib/claudeSync.js';
 import { drawIcon, getDesktop } from './lib/desktop.js';
 
@@ -27,6 +28,7 @@ export default function App() {
   const [confirm, setConfirm] = useState(null); // { title, body, yes, onYes }
   const [desk, setDesk] = useState({ state: 'unavailable', api: null });
   const [tour, setTour] = useState(false);
+  const [vibe, setVibe] = useState(null); // null | 'first' | 'edit'
   const tourChecked = useRef(null);
 
   // Desktop app: give the installed app its icon; elsewhere, offer to install it.
@@ -169,7 +171,7 @@ export default function App() {
   }, []);
 
   // ---------- data updates ----------
-  const edit = useCallback((fn) => setData((d) => ({ ...fn(d), sample: d.sample, tourDone: d.tourDone })), []);
+  const edit = useCallback((fn) => setData((d) => ({ ...fn(d), sample: d.sample, tourDone: d.tourDone, quoteVibes: d.quoteVibes })), []);
   const mapPage = (d, pageId, fn) => ({ ...d, pages: d.pages.map((p) => (p.id === pageId ? fn(p) : p)) });
   const mapProj = (p, projId, fn) => ({ ...p, projects: p.projects.map((pr) => (pr.id === projId ? fn(pr) : pr)) });
 
@@ -236,6 +238,7 @@ export default function App() {
       onYes: () => { setData((d) => stripTasks(d)); setView('today'); },
     }),
     startTour: () => { setView('today'); setTour(true); },
+    changeVibe: () => setVibe('edit'),
     loadSample: () => setConfirm({
       title: 'Load the sample tasks?', body: 'They replace what is in the app now.', yes: 'Load samples',
       onYes: () => { setData(sampleData()); setView('today'); },
@@ -252,7 +255,11 @@ export default function App() {
       tourChecked.current = tourKey;
       let seen = false;
       try { seen = localStorage.getItem(tourKey) === '1'; } catch { /* ignore */ }
-      if (!seen && !dataRef.current.tourDone) { setView('today'); setTour(true); }
+      if (!seen && !dataRef.current.tourDone) {
+        setView('today');
+        // New here: ask what kind of quotes they want first, then show the tour.
+        if (!dataRef.current.quoteVibes) setVibe('first'); else setTour(true);
+      }
     }, 900);
     return () => clearTimeout(t);
   }, [auth, tourKey]);
@@ -303,7 +310,7 @@ export default function App() {
     <div className="app">
       <Sidebar data={data} view={view} setView={setView} open={navOpen} setOpen={setNavOpen} todayCount={todayCount} act={act} cloud={cloud} desktop={desktop} />
       <main className="main">
-        {page ? <SpaceView key={page.id} page={page} act={act} /> : <TodayView data={data} act={act} seed={seed} />}
+        {page ? <SpaceView key={page.id} page={page} act={act} /> : <TodayView data={data} act={act} seed={seed} vibes={data.quoteVibes} />}
       </main>
 
       {note && <NoteModal page={note.p} project={note.pr} task={note.t} act={act} onClose={() => setNoteFor(null)} />}
@@ -320,6 +327,14 @@ export default function App() {
       )}
       {confirm && <ConfirmDialog {...confirm} onClose={() => setConfirm(null)} />}
       {tour && <Tour onClose={closeTour} />}
+      {vibe && (
+        <VibePicker
+          first={vibe === 'first'}
+          initial={data.quoteVibes}
+          onClose={() => setVibe(null)}
+          onDone={(v) => { setData((d) => ({ ...d, quoteVibes: v })); const wasFirst = vibe === 'first'; setVibe(null); if (wasFirst) setTour(true); }}
+        />
+      )}
       {reportPage && <ReportModal page={reportPage} tone={tone} setTone={setTone} onClose={() => setReportFor(null)} />}
     </div>
   );
