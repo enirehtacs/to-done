@@ -60,6 +60,7 @@ input::placeholder { color: #7A7A84; }
 .inline-add input, .add-line input { flex: 1; min-width: 0; height: 40px; background: var(--input); border: 1px solid var(--line-2); border-radius: 10px; color: var(--text); font-size: 14px; padding: 0 12px; }
 .sidebar-foot { margin-top: auto; padding-top: 24px; display: flex; flex-direction: column; gap: 6px; }
 .nav-settings { color: var(--muted); font-size: 13px; }
+.desk-btn { border-color: var(--lime); color: var(--lime); font-weight: 600; }
 .settings { display: flex; flex-direction: column; gap: 2px; background: #17171B; border: 1px solid var(--line-2); border-radius: 12px; padding: 6px; }
 .settings button { text-align: left; border: 0; background: transparent; color: var(--text-2); font-size: 13px; padding: 10px; border-radius: 8px; }
 .settings button:hover { background: #1E1E24; }

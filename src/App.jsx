@@ -8,6 +8,7 @@ import { diffDays, todayIso } from './lib/dates.js';
 import { exportBackup, loadData, loadUi, readBackup, saveData, saveUi } from './lib/storage.js';
 import { cloudEnabled, pullData, pushData, signIn, signOut, watchUser } from './lib/cloud.js';
 import { connectClaude, dataToDocs, docsToData, stable } from './lib/claudeSync.js';
+import { drawIcon, getDesktop } from './lib/desktop.js';
 
 export default function App() {
   const [data, setData] = useState(loadData);
@@ -20,6 +21,20 @@ export default function App() {
   const [reportFor, setReportFor] = useState(null);
   const [user, setUser] = useState(null);
   const [confirm, setConfirm] = useState(null); // { title, body, yes, onYes }
+  const [desk, setDesk] = useState({ state: 'unavailable', api: null });
+
+  // Desktop app: give the installed app its icon; elsewhere, offer to install it.
+  useEffect(() => {
+    let alive = true;
+    getDesktop().then(async (d) => {
+      if (!d || !alive) return;
+      if (d.window && d.app) { d.app.dock.setIcon(drawIcon()).catch(() => {}); setDesk({ state: 'inside', api: d }); return; }
+      if (!d.install) return;
+      const state = await d.install.state().catch(() => 'unavailable');
+      if (alive) setDesk({ state, api: d });
+    });
+    return () => { alive = false; };
+  }, []);
   const syncReady = useRef(false);
 
   // ---------- sync to the Claude account (when opened on claude.ai) ----------
@@ -219,6 +234,13 @@ export default function App() {
   const pickTask = picker && picker.mode === 'task' ? find(picker) : null;
   const reportPage = data.pages.find((p) => p.id === reportFor);
 
+  const desktop = {
+    state: desk.state,
+    canOpen: Boolean(desk.api && desk.api.install && desk.api.install.open),
+    install: () => desk.api.install.request().then((r) => { if (r === 'installed') setDesk((x) => ({ ...x, state: 'installed' })); }).catch(() => {}),
+    open: () => desk.api.install.open().catch(() => {}),
+  };
+
   const cloud = {
     acct,
     enabled: cloudEnabled && acct === 'off',
@@ -229,7 +251,7 @@ export default function App() {
 
   return (
     <div className="app">
-      <Sidebar data={data} view={view} setView={setView} open={navOpen} setOpen={setNavOpen} todayCount={todayCount} act={act} cloud={cloud} />
+      <Sidebar data={data} view={view} setView={setView} open={navOpen} setOpen={setNavOpen} todayCount={todayCount} act={act} cloud={cloud} desktop={desktop} />
       <main className="main">
         {page ? <SpaceView key={page.id} page={page} act={act} /> : <TodayView data={data} act={act} />}
       </main>

@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { ChevLeft, ChevRight, Gear, Plus, Sun } from './Icons.jsx';
 
-export default function Sidebar({ data, view, setView, open, setOpen, todayCount, act, cloud }) {
+export default function Sidebar({ data, view, setView, open, setOpen, todayCount, act, cloud, desktop }) {
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState('');
   const [menu, setMenu] = useState(false);
@@ -83,6 +83,12 @@ export default function Sidebar({ data, view, setView, open, setOpen, todayCount
           ) : (
             <button className="btn-ghost w-full" onClick={cloud.signIn}>Sign in with Google to sync</button>
           )
+        )}
+        {desktop.state === 'available' && (
+          <button className="btn-ghost w-full desk-btn" onClick={desktop.install}>Install as desktop app</button>
+        )}
+        {desktop.state === 'installed' && desktop.canOpen && (
+          <button className="btn-ghost w-full desk-btn" onClick={desktop.open}>Open desktop app</button>
         )}
         <button className="nav-item nav-settings" onClick={() => setMenu(!menu)} aria-expanded={menu}><Gear /> Backup &amp; settings</button>
         {menu && (
