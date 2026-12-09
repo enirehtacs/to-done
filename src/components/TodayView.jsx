@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { QUOTES, byUrgency } from '../lib/data.js';
 import { DAY, diffDays, dueText, parseQuick, today0, todayIso } from '../lib/dates.js';
 import TaskRow from './TaskRow.jsx';
+import AddToHome from './AddToHome.jsx';
 import { Shuffle } from './Icons.jsx';
 
 export default function TodayView({ data, act }) {
@@ -52,6 +53,8 @@ export default function TodayView({ data, act }) {
           <button className="btn-lime btn-sm" onClick={act.startFresh}>Clear tasks, keep my spaces</button>
         </div>
       )}
+
+      <AddToHome />
 
       <div className="eyebrow">{today0().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</div>
       <figure className="quote">
