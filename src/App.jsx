@@ -8,6 +8,7 @@ import { diffDays, todayIso } from './lib/dates.js';
 import { exportBackup, loadData, loadUi, readBackup, saveData, saveUi } from './lib/storage.js';
 import { cloudEnabled, pullData, pushData, signOut, watchUser } from './lib/cloud.js';
 import LoginScreen from './components/LoginScreen.jsx';
+import Tour from './components/Tour.jsx';
 import { connectClaude, dataToDocs, docsToData, stable } from './lib/claudeSync.js';
 import { drawIcon, getDesktop } from './lib/desktop.js';
 
@@ -25,6 +26,8 @@ export default function App() {
   const [user, setUser] = useState(null);
   const [confirm, setConfirm] = useState(null); // { title, body, yes, onYes }
   const [desk, setDesk] = useState({ state: 'unavailable', api: null });
+  const [tour, setTour] = useState(false);
+  const tourChecked = useRef(null);
 
   // Desktop app: give the installed app its icon; elsewhere, offer to install it.
   useEffect(() => {
@@ -166,7 +169,7 @@ export default function App() {
   }, []);
 
   // ---------- data updates ----------
-  const edit = useCallback((fn) => setData((d) => ({ ...fn(d), sample: d.sample })), []);
+  const edit = useCallback((fn) => setData((d) => ({ ...fn(d), sample: d.sample, tourDone: d.tourDone })), []);
   const mapPage = (d, pageId, fn) => ({ ...d, pages: d.pages.map((p) => (p.id === pageId ? fn(p) : p)) });
   const mapProj = (p, projId, fn) => ({ ...p, projects: p.projects.map((pr) => (pr.id === projId ? fn(pr) : pr)) });
 
@@ -231,12 +234,32 @@ export default function App() {
       title: 'Clear all tasks?', body: 'Every task is deleted. Your spaces and project names stay. Download a backup first if you want to keep anything.', yes: 'Clear tasks',
       onYes: () => { setData((d) => stripTasks(d)); setView('today'); },
     }),
+    startTour: () => { setView('today'); setTour(true); },
     loadSample: () => setConfirm({
       title: 'Load the sample tasks?', body: 'They replace what is in the app now.', yes: 'Load samples',
       onYes: () => { setData(sampleData()); setView('today'); },
     }),
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [edit, data]);
+
+  // First visit for this person: run the tour once (remembered on this device and in their account).
+  const tourKey = 'todone.tour.' + (user ? user.uid : 'device');
+  useEffect(() => {
+    if (auth !== 'in' && auth !== 'none') return undefined;
+    if (tourChecked.current === tourKey) return undefined;
+    const t = setTimeout(() => {
+      tourChecked.current = tourKey;
+      let seen = false;
+      try { seen = localStorage.getItem(tourKey) === '1'; } catch { /* ignore */ }
+      if (!seen && !dataRef.current.tourDone) { setView('today'); setTour(true); }
+    }, 900);
+    return () => clearTimeout(t);
+  }, [auth, tourKey]);
+  const closeTour = () => {
+    setTour(false);
+    try { localStorage.setItem(tourKey, '1'); } catch { /* ignore */ }
+    setData((d) => (d.tourDone ? d : { ...d, tourDone: true }));
+  };
 
   // ---------- derived ----------
   const seed = useMemo(() => personalSeed(user ? user.uid : null), [user]);
@@ -295,6 +318,7 @@ export default function App() {
         />
       )}
       {confirm && <ConfirmDialog {...confirm} onClose={() => setConfirm(null)} />}
+      {tour && <Tour onClose={closeTour} />}
       {reportPage && <ReportModal page={reportPage} tone={tone} setTone={setTone} onClose={() => setReportFor(null)} />}
     </div>
   );

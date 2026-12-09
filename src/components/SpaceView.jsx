@@ -5,6 +5,39 @@ import { round1, weekStats } from '../lib/workload.js';
 import TaskRow from './TaskRow.jsx';
 import { Calendar, Plus, Trash } from './Icons.jsx';
 
+const Bars = ({ n }) => {
+  const c = { 1: '#4FD18B', 2: '#FFC24B', 3: '#FF6B6B' }[n];
+  return (
+    <span className="bars" aria-hidden="true">
+      {[1, 2, 3].map((i) => <span key={i} style={{ height: 2 + i * 4, background: i <= n ? c : '#2E2E35' }} />)}
+    </span>
+  );
+};
+
+export function Legend() {
+  return (
+    <div className="legend" data-tour="legend" aria-label="How to read this page">
+      <div className="legend-group">
+        <span className="legend-title">Time</span>
+        <span className="legend-item"><Bars n={1} />Few hours</span>
+        <span className="legend-item"><Bars n={2} />1 day</span>
+        <span className="legend-item"><Bars n={3} />2–3 days</span>
+        <span className="legend-note">tap bars to change</span>
+      </div>
+      <div className="legend-group">
+        <span className="legend-item">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#C6F432" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 4v16M3 8l4-4 4 4M14 6h7M14 12h5M14 18h3" /></svg>
+          Most urgent on top
+        </span>
+        <span className="legend-item">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#9B9BA4" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20" /></svg>
+          Drag to another project
+        </span>
+      </div>
+    </div>
+  );
+}
+
 function EditableTitle({ value, onSave, className, label }) {
   const [editing, setEditing] = useState(false);
   const [v, setV] = useState(value);
@@ -116,7 +149,7 @@ export default function SpaceView({ page, act }) {
         </div>
       </div>
 
-      <button className="workload" onClick={() => act.openReport(page.id)}>
+      <button className="workload" data-tour="workload" onClick={() => act.openReport(page.id)}>
         <div className="workload-left">
           <div className="eyebrow-muted">Workload this week</div>
           <div className="workload-level" style={{ color: L.color }}>{L.level} <span>{L.pct}%</span></div>
@@ -127,9 +160,9 @@ export default function SpaceView({ page, act }) {
         </div>
         <span className="btn-lime btn-pill">Report &amp; copy</span>
       </button>
-      <p className="hint">Bars next to each task = how long it takes: 1 bar a few hours, 2 bars about a day, 3 bars 2–3 days. Tap to change. Lists sort themselves: most urgent at the top. Drag a task onto another project to move it.</p>
+      <Legend />
 
-      <div className="projects">
+      <div className="projects" data-tour="projects">
         {page.projects.map((pr) => (
           <ProjectCard key={pr.id} page={page} project={pr} act={act} drag={drag}
             draft={drafts[pr.id] || { text: '', due: '' }}

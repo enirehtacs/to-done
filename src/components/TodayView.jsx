@@ -9,7 +9,7 @@ function Welcome({ act }) {
   const [name, setName] = useState('');
   const make = (v) => { const t = (v || '').trim(); if (t) act.addPage(t); };
   return (
-    <div className="welcome">
+    <div className="welcome" data-tour="welcome">
       <h2>Let’s set you up</h2>
       <p>Make a <b>space</b> for each part of your life, like a job, a side hustle or just “Life”. Then add projects and tasks inside it.</p>
       <div className="add-line">
@@ -79,7 +79,7 @@ export default function TodayView({ data, act, seed }) {
       <AddToHome />
 
       <div className="eyebrow">{today0().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</div>
-      <figure className="quote">
+      <figure className="quote" data-tour="quote">
         <blockquote>{quote.text}</blockquote>
         <figcaption>
           <span>— {quote.by}</span>
@@ -96,7 +96,7 @@ export default function TodayView({ data, act, seed }) {
         <span className="pill pill-soon">{soon.length} this week</span>
       </div>
 
-      <div className="quick-add">
+      <div className="quick-add" data-tour="quickadd">
         <input aria-label="Quick add a task" placeholder="Add anything… try “Call contractor fri”" value={text}
           onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') add(); }} />
         {parsed.due && <span className="pill pill-today pill-sm">→ {dueText(parsed.due)}</span>}

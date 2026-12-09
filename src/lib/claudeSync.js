@@ -30,12 +30,13 @@ export function docsToData(docs) {
   const order = (meta && meta.exists && Array.isArray(meta.data().order)) ? meta.data().order : Object.keys(spaces);
   const pages = order.map((k) => spaces[k]).filter(Boolean);
   Object.keys(spaces).forEach((k) => { if (!order.includes(k)) pages.push(spaces[k]); });
-  return { version: 1, sample: Boolean(meta && meta.exists && meta.data().sample), pages };
+  const m = meta && meta.exists ? meta.data() : {};
+  return { version: 1, sample: Boolean(m.sample), tourDone: Boolean(m.tourDone), pages };
 }
 
 // What each document should contain for a given data object.
 export function dataToDocs(data) {
-  const out = { meta: { order: data.pages.map((p) => safeId(p.id)), sample: Boolean(data.sample) } };
+  const out = { meta: { order: data.pages.map((p) => safeId(p.id)), sample: Boolean(data.sample), tourDone: Boolean(data.tourDone) } };
   data.pages.forEach((p) => { out[safeId(p.id)] = { space: p }; });
   return out;
 }

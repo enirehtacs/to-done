@@ -19,8 +19,8 @@ export default function Sidebar({ data, view, setView, open, setOpen, todayCount
   if (!open) {
     return (
       <nav className="rail" aria-label="Spaces">
-        <button className="icon-btn icon-btn-lg" onClick={() => setOpen(true)} aria-label="Open sidebar"><ChevRight /></button>
-        <button className={'rail-btn' + (view === 'today' ? ' is-active' : '')} onClick={() => setView('today')} aria-label="Today"><Sun /></button>
+        <button className="icon-btn icon-btn-lg" data-tour="collapse" onClick={() => setOpen(true)} aria-label="Open sidebar"><ChevRight /></button>
+        <button className={'rail-btn' + (view === 'today' ? ' is-active' : '')} data-tour="today" onClick={() => setView('today')} aria-label="Today"><Sun /></button>
         {data.pages.map((p) => (
           <button key={p.id} className={'rail-btn' + (view === p.id ? ' is-active' : '')} style={{ color: p.color }} onClick={() => setView(p.id)} aria-label={p.name}>
             {p.name.charAt(0).toUpperCase()}
@@ -34,10 +34,10 @@ export default function Sidebar({ data, view, setView, open, setOpen, todayCount
     <nav className="sidebar" aria-label="Spaces">
       <div className="sidebar-top">
         <div className="logo"><span className="logo-to">to</span> done<span className="logo-dot">.</span></div>
-        <button className="icon-btn" onClick={() => setOpen(false)} aria-label="Close sidebar"><ChevLeft /></button>
+        <button className="icon-btn" data-tour="collapse" onClick={() => setOpen(false)} aria-label="Close sidebar"><ChevLeft /></button>
       </div>
 
-      <button className={'nav-item nav-today' + (view === 'today' ? ' is-active' : '')} onClick={() => setView('today')}>
+      <button className={'nav-item nav-today' + (view === 'today' ? ' is-active' : '')} data-tour="today" onClick={() => setView('today')}>
         <Sun /><span className="grow">Today</span><span className="badge">{todayCount}</span>
       </button>
 
@@ -58,7 +58,7 @@ export default function Sidebar({ data, view, setView, open, setOpen, todayCount
           <button className="btn-lime" onClick={submit}>Add</button>
         </div>
       ) : (
-        <button className="nav-item nav-new" onClick={() => setAdding(true)}><Plus /> New space</button>
+        <button className="nav-item nav-new" data-tour="newspace" onClick={() => setAdding(true)}><Plus /> New space</button>
       )}
 
       <div className="sidebar-foot">
@@ -86,12 +86,13 @@ export default function Sidebar({ data, view, setView, open, setOpen, todayCount
         {desktop.state === 'installed' && desktop.canOpen && (
           <button className="btn-ghost w-full desk-btn" onClick={desktop.open}>Open desktop app</button>
         )}
-        <button className="nav-item nav-settings" onClick={() => setMenu(!menu)} aria-expanded={menu}><Gear /> Backup &amp; settings</button>
+        <button className="nav-item nav-settings" data-tour="settings" onClick={() => setMenu(!menu)} aria-expanded={menu}><Gear /> Backup &amp; settings</button>
         {menu && (
           <div className="settings">
             <button onClick={act.exportBackup}>Download backup</button>
             <button onClick={() => fileRef.current && fileRef.current.click()}>Restore from backup</button>
             <input ref={fileRef} type="file" accept="application/json" hidden onChange={(e) => { const f = e.target.files[0]; if (f) act.importBackup(f); e.target.value = ''; }} />
+            <button onClick={() => { setMenu(false); act.startTour(); }}>Show the tour again</button>
             <button onClick={act.loadSample}>Load sample tasks</button>
             <button className="danger" onClick={act.startFresh}>Clear all tasks (keep spaces &amp; projects)</button>
           </div>
