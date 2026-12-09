@@ -99,6 +99,7 @@ export default function Sidebar({ data, view, setView, open, setOpen, todayCount
             <button onClick={() => { setMenu(false); act.startTour(); }}>Show the tour again</button>
             <button onClick={act.loadSample}>Load sample tasks</button>
             <button className="danger" onClick={act.startFresh}>Clear all tasks (keep spaces &amp; projects)</button>
+            <div className="build-stamp">Version: updated {new Date(__BUILD_TIME__).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</div>
           </div>
         )}
       </div>
