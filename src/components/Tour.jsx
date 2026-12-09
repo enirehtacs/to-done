@@ -39,7 +39,7 @@ function WorkloadDemo() {
 }
 
 export const TOUR_STEPS = [
-  { title: 'Welcome to to done.', body: 'A 30-second tour of how it works. Tap Next, or Skip anytime.' },
+  { title: 'Welcome to to done.', body: 'A 30-second tour of how it works. Tap Next to go through it.' },
   { target: ['quote'], title: 'Your quote of the day', body: 'A new one every day, picked just for you. Tap the shuffle if today’s doesn’t hit.' },
   { target: ['welcome', 'quickadd', 'newspace'], title: 'Start with a space', body: 'A space is one part of your life: a job, a side hustle, travel plans. Make one, then add projects and tasks inside it.' },
   { target: ['today'], title: 'Today', body: 'Everything overdue, due today and due this week, pulled from all your spaces into one list. Most urgent first.' },
@@ -119,7 +119,6 @@ export default function Tour({ onClose }) {
   const back = useCallback(() => setI(Math.max(0, i - 1)), [i]);
   useEffect(() => {
     const k = (e) => {
-      if (e.key === 'Escape') onClose();
       if (e.key === 'ArrowRight' || e.key === 'Enter') { e.preventDefault(); next(); }
       if (e.key === 'ArrowLeft') back();
     };
@@ -153,7 +152,6 @@ export default function Tour({ onClose }) {
           <div className="tour-dots" aria-hidden="true">
             {TOUR_STEPS.map((_, k) => <span key={k} className={k === i ? 'is-on' : ''} />)}
           </div>
-          {!step.last && <button className="tour-skip" onClick={onClose}>Skip</button>}
           {i > 0 && <button className="btn-ghost tour-back" onClick={back}>Back</button>}
           <button className="btn-lime" onClick={next} autoFocus>{step.last ? 'Let’s go' : 'Next'}</button>
         </div>
