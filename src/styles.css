@@ -54,6 +54,22 @@ input::placeholder { color: #7A7A84; }
 .nav-label { font-size: 11px; font-weight: 600; letter-spacing: 1.2px; text-transform: uppercase; color: var(--muted-2); padding: 22px 12px 8px; }
 .nav-count { font-size: 12px; color: var(--muted-2); }
 .nav-new { border: 1px dashed var(--line-3); color: var(--muted); margin-top: 4px; }
+.nav-row { position: relative; display: flex; align-items: center; border-radius: 10px; }
+.nav-row:hover { background: #18181D; }
+.nav-row.is-active { background: #1E1E24; }
+.nav-row.is-active .nav-space { color: var(--text); }
+.nav-space { background: transparent !important; padding-left: 4px; }
+/* colour square + picker */
+.cpick { position: relative; flex: none; display: inline-flex; }
+.cpick-btn { width: 36px; height: 44px; border: 0; background: none; padding: 0; display: flex; align-items: center; justify-content: center; }
+.cpick-dot { width: 12px; height: 12px; border-radius: 4px; background: var(--c); transition: box-shadow .15s; }
+.cpick-btn:hover .cpick-dot, .cpick-btn.is-open .cpick-dot { box-shadow: 0 0 0 4px rgba(255,255,255,0.14), 0 0 0 5px color-mix(in srgb, var(--c) 45%, transparent); }
+.cpick-btn:focus-visible { outline: none; }
+.cpick-btn:focus-visible .cpick-dot { box-shadow: 0 0 0 4px rgba(198,244,50,0.35); }
+.cpick-pop { position: absolute; top: 40px; left: 4px; z-index: 30; display: grid; grid-template-columns: repeat(4, 28px); gap: 8px; padding: 10px; background: #1B1B20; border: 1px solid #33333B; border-radius: 14px; box-shadow: 0 16px 40px rgba(0,0,0,0.5); }
+.cpick-swatch { width: 28px; height: 28px; border-radius: 8px; border: 0; background: var(--c); padding: 0; transition: transform .12s, box-shadow .12s; }
+.cpick-swatch:hover { transform: scale(1.1); box-shadow: 0 0 0 3px rgba(255,255,255,0.16); }
+.cpick-swatch.is-on { box-shadow: 0 0 0 2px #1B1B20, 0 0 0 4px #F2F2F4; }
 .dot { width: 10px; height: 10px; border-radius: 3px; flex: none; display: inline-block; }
 .dot-sm { width: 6px; height: 6px; border-radius: 2px; display: inline-block; }
 .inline-add { display: flex; gap: 6px; padding: 6px 4px 0; }

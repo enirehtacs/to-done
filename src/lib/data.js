@@ -1,6 +1,17 @@
 import { rel, todayIso } from './dates.js';
 
-export const COLORS = ['#6E8BFF', '#FF9B50', '#4FD18B', '#B68CFF', '#FF7AA8', '#4FD1D9'];
+// Space colours: all bright enough to read on the dark background, and none is the lime accent.
+export const PALETTE = [
+  { hex: '#6E8BFF', name: 'Blue' },
+  { hex: '#4FD1D9', name: 'Teal' },
+  { hex: '#4FD18B', name: 'Green' },
+  { hex: '#FFD84F', name: 'Yellow' },
+  { hex: '#FF9B50', name: 'Orange' },
+  { hex: '#FF6B6B', name: 'Red' },
+  { hex: '#FF7AA8', name: 'Pink' },
+  { hex: '#B68CFF', name: 'Purple' },
+];
+export const COLORS = ['#6E8BFF', '#FF9B50', '#4FD18B', '#B68CFF', '#FF7AA8', '#4FD1D9', '#FFD84F', '#FF6B6B'];
 
 // Time a task takes, in work days.
 export const SIZE_DAYS = { easy: 0.4, med: 1, hard: 2.5 };

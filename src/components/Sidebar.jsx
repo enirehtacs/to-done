@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { ChevLeft, ChevRight, Gear, Plus, Sun } from './Icons.jsx';
+import ColorPicker from './ColorPicker.jsx';
 
 export default function Sidebar({ data, view, setView, open, setOpen, todayCount, act, cloud, desktop }) {
   const [adding, setAdding] = useState(false);
@@ -43,11 +44,13 @@ export default function Sidebar({ data, view, setView, open, setOpen, todayCount
 
       <div className="nav-label">Spaces</div>
       {data.pages.map((p) => (
-        <button key={p.id} className={'nav-item' + (view === p.id ? ' is-active' : '')} onClick={() => setView(p.id)}>
-          <span className="dot" style={{ background: p.color }} />
-          <span className="grow ellipsis">{p.name}</span>
-          <span className="nav-count">{openCount(p)}</span>
-        </button>
+        <div key={p.id} className={'nav-row' + (view === p.id ? ' is-active' : '')}>
+          <ColorPicker color={p.color} name={p.name} onPick={(c) => act.recolorPage(p.id, c)} />
+          <button className="nav-item nav-space" onClick={() => setView(p.id)}>
+            <span className="grow ellipsis">{p.name}</span>
+            <span className="nav-count">{openCount(p)}</span>
+          </button>
+        </div>
       ))}
 
       {adding ? (

@@ -213,6 +213,7 @@ export default function App() {
       setView(id);
     },
     renamePage: (pageId, name) => edit((d) => mapPage(d, pageId, (p) => ({ ...p, name }))),
+    recolorPage: (pageId, color) => edit((d) => mapPage(d, pageId, (p) => ({ ...p, color }))),
     deletePage: (pageId) => setConfirm({
       title: 'Delete this space?', body: 'All its projects and tasks go with it.', yes: 'Delete space',
       onYes: () => { edit((d) => ({ ...d, pages: d.pages.filter((p) => p.id !== pageId) })); setView('today'); },
