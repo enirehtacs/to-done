@@ -70,32 +70,33 @@ export default function TaskRow({ page, project, task, act, showWhere, drag }) {
         ) : (
           <button className="task-text" title="Click to rename" onClick={() => { setDraft(task.text); setEditing(true); }}>{task.text}</button>
         )}
-        <div className="task-meta">
-          <button className={'chip chip-' + chip.tone} onClick={() => act.openPicker({ mode: 'task', pageId: page.id, projId: project.id, taskId: task.id, label: task.text, due: task.due })} aria-label={'Change due date: ' + task.text + ' (' + chip.label + ')'}>
-            {chip.label}
-          </button>
-          <button
-            className="size-btn"
-            onClick={() => act.updateTask(...ids, { size: SIZE_NEXT[size] })}
-            aria-label={'Time needed: ' + SIZE_NAME[size] + '. Change for ' + task.text}
-            title={SIZE_NAME[size] + ' · click to change'}
-          >
-            {[1, 2, 3, 4].map((i) => (
-              <span key={i} style={{ height: 3 + i * 2, background: i <= bars ? barColor : '#2E2E35' }} />
-            ))}
-          </button>
-          <button
-            className={'note-btn' + (hasNote ? ' has-note' : '')}
-            onClick={() => act.openNote(...ids)}
-            aria-label={(hasNote ? 'Open note: ' : 'Add note: ') + task.text}
-            title={hasNote ? 'Open note' : 'Add a note'}
-          >
-            <Note filled={hasNote} />
-          </button>
-          {showWhere && (
-            <span className="task-where"><span className="dot-sm" style={{ background: page.color }} />{page.name} · {project.name}</span>
-          )}
-        </div>
+        {showWhere && (
+          <div className="task-where"><span className="dot-sm" style={{ background: page.color }} />{page.name} · {project.name}</div>
+        )}
+      </div>
+
+      <div className="task-side">
+        <button
+          className="size-btn"
+          onClick={() => act.updateTask(...ids, { size: SIZE_NEXT[size] })}
+          aria-label={'Time needed: ' + SIZE_NAME[size] + '. Change for ' + task.text}
+          title={SIZE_NAME[size] + ' · click to change'}
+        >
+          {[1, 2, 3, 4].map((i) => (
+            <span key={i} style={{ height: 3 + i * 2, background: i <= bars ? barColor : '#2E2E35' }} />
+          ))}
+        </button>
+        <button
+          className={'note-btn' + (hasNote ? ' has-note' : '')}
+          onClick={() => act.openNote(...ids)}
+          aria-label={(hasNote ? 'Open note: ' : 'Add note: ') + task.text}
+          title={hasNote ? 'Open note' : 'Add a note'}
+        >
+          <Note filled={hasNote} />
+        </button>
+        <button className={'chip chip-' + chip.tone} onClick={() => act.openPicker({ mode: 'task', pageId: page.id, projId: project.id, taskId: task.id, label: task.text, due: task.due })} aria-label={'Change due date: ' + task.text + ' (' + chip.label + ')'}>
+          {chip.label}
+        </button>
       </div>
 
       <button className="del-btn" onClick={() => act.askDeleteTask(page.id, project.id, task)} aria-label={'Delete task: ' + task.text} title="Delete task">
