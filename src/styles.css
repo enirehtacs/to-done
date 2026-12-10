@@ -245,7 +245,11 @@ input::placeholder { color: #7A7A84; }
 .task-main { flex: 1; min-width: 0; }
 .task-text { display: block; width: 100%; padding: 0; border: 0; background: none; text-align: left; cursor: text; font-size: 14px; line-height: 1.35; color: var(--text); }
 .is-done .task-text { color: var(--done); text-decoration: line-through; }
-.task-edit { width: 100%; height: 32px; background: var(--input); border: 1px solid var(--lime); border-radius: 8px; color: var(--text); font-size: 14px; padding: 0 8px; }
+.task-edit { display: block; width: 100%; min-height: 32px; resize: none; overflow: hidden; background: var(--input); border: 1px solid var(--lime); border-radius: 8px; color: var(--text); font-size: 14px; line-height: 1.35; padding: 6px 8px; margin: 4px 0; font-family: inherit; }
+.list-card .task-edit { font-size: 15px; }
+/* While renaming, the name gets the whole row: the other buttons step aside until you finish. */
+.task.is-editing .size-btn, .task.is-editing .note-btn, .task.is-editing .chip, .task.is-editing .del-btn, .task.is-editing .grip { display: none; }
+.task.is-editing .task-main { padding-right: 2px; }
 .task-where { display: flex; align-items: center; gap: 6px; margin-top: 2px; font-size: 12px; color: var(--muted-2); }
 .size-btn { flex: none; width: 30px; height: 44px; border: 0; background: none; display: flex; align-items: flex-end; justify-content: center; gap: 2px; padding: 0 0 15px; }
 .size-btn span { width: 4px; border-radius: 2px; }

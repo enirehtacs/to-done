@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { dueChip } from '../lib/dates.js';
 import { SIZE_BARS, SIZE_COLOR, SIZE_NAME, SIZE_NEXT } from '../lib/data.js';
 import { Check, Grip, Note, Trash } from './Icons.jsx';
@@ -7,6 +7,14 @@ import { Check, Grip, Note, Trash } from './Icons.jsx';
 export default function TaskRow({ page, project, task, act, showWhere, drag }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(task.text);
+  const box = useRef(null);
+  // The edit box wraps and grows with the text, so the whole name stays visible.
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = el.scrollHeight + 2 + 'px'; // + the 1px border top and bottom
+  }, [draft, editing]);
   const chip = dueChip(task);
   const size = task.size || 'med';
   const bars = SIZE_BARS[size];
@@ -34,7 +42,7 @@ export default function TaskRow({ page, project, task, act, showWhere, drag }) {
   return (
     <li
       data-flip={task.id}
-      className={'task' + (task.done ? ' is-done' : '') + (drag ? ' is-draggable' : '') + (drag && drag.dragId === task.id ? ' is-dragging' : '') + (dropping ? ' is-drop-target' : '')}
+      className={'task' + (editing ? ' is-editing' : '') + (task.done ? ' is-done' : '') + (drag ? ' is-draggable' : '') + (drag && drag.dragId === task.id ? ' is-dragging' : '') + (dropping ? ' is-drop-target' : '')}
       {...dragProps}
     >
       {drag && <span className="grip" aria-hidden="true"><Grip /></span>}
@@ -44,13 +52,19 @@ export default function TaskRow({ page, project, task, act, showWhere, drag }) {
 
       <div className="task-main">
         {editing ? (
-          <input
+          <textarea
+            ref={box}
             className="task-edit"
             aria-label="Task name"
+            rows={1}
             autoFocus
+            onFocus={(e) => { const n = e.target.value.length; e.target.setSelectionRange(n, n); }}
             value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter') save(); if (e.key === 'Escape') { setDraft(task.text); setEditing(false); } }}
+            onChange={(e) => setDraft(e.target.value.replace(/\n/g, ' '))}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') { e.preventDefault(); save(); }
+              if (e.key === 'Escape') { setDraft(task.text); setEditing(false); }
+            }}
             onBlur={save}
           />
         ) : (
