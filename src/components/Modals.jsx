@@ -41,7 +41,7 @@ export function DatePicker({ label, value, onPick, onClose }) {
   });
   const tStr = todayIso();
   const first = new Date(ym.y, ym.m, 1);
-  const gridStart = new Date(ym.y, ym.m, 1 - ((first.getDay() + 6) % 7));
+  const gridStart = new Date(ym.y, ym.m, 1 - first.getDay()); // weeks start on Sunday
   const cells = [];
   for (let i = 0; i < 42; i++) {
     const d = new Date(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate() + i);
@@ -60,7 +60,7 @@ export function DatePicker({ label, value, onPick, onClose }) {
           <div className="cal-title">{first.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}</div>
           <button className="cal-nav" onClick={() => shift(1)} aria-label="Next month"><ChevRight size={14} /></button>
         </div>
-        <div className="cal-grid cal-wd">{['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => <span key={i}>{d}</span>)}</div>
+        <div className="cal-grid cal-wd">{['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d, i) => <span key={i}>{d}</span>)}</div>
         <div className="cal-grid">
           {cells.map((d) => {
             const v = iso(d);
