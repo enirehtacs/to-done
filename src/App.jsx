@@ -18,7 +18,7 @@ export default function App() {
   const [data, setData] = useState(() => (cloudEnabled ? emptyData() : loadData()));
   const [auth, setAuth] = useState(cloudEnabled ? 'loading' : 'none'); // none | loading | out | in
   const uiInit = useMemo(() => loadUi(), []);
-  const [view, setView] = useState('today');
+  const [view, setView] = useState(() => uiInit.view || 'today'); // reopen on the page you were last on
   const [navOpen, setNavOpen] = useState(() => (typeof uiInit.navOpen === 'boolean' ? uiInit.navOpen : window.innerWidth > 700));
   const [tone, setTone] = useState(uiInit.tone || 'pro');
   const [noteFor, setNoteFor] = useState(null);
@@ -131,7 +131,7 @@ export default function App() {
     const t = setTimeout(() => { pushData(user.uid, data).catch(() => {}); }, 800);
     return () => clearTimeout(t);
   }, [data, user, queueSync]);
-  useEffect(() => { saveUi({ navOpen, tone }); }, [navOpen, tone]);
+  useEffect(() => { saveUi({ navOpen, tone, view }); }, [navOpen, tone, view]);
 
   // Email login: each person gets their own private copy. Signed out = nothing shown.
   useEffect(() => {
