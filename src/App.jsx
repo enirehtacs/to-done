@@ -5,7 +5,7 @@ import SpaceView from './components/SpaceView.jsx';
 import { ConfirmDialog, DatePicker, NoteModal, ReportModal } from './components/Modals.jsx';
 import { COLORS, emptyData, newTask, personalSeed, sampleData, stripTasks, uid } from './lib/data.js';
 import { diffDays, todayIso } from './lib/dates.js';
-import { exportBackup, loadData, loadUi, readBackup, saveData, saveUi } from './lib/storage.js';
+import { exportBackup, getStamp, loadData, loadSafety, loadUi, readBackup, saveData, saveSafety, saveUi, setStamp } from './lib/storage.js';
 import { cloudEnabled, pullData, pushData, signOut, watchUser } from './lib/cloud.js';
 import LoginScreen from './components/LoginScreen.jsx';
 import Tour from './components/Tour.jsx';
@@ -44,6 +44,17 @@ export default function App() {
     return () => { alive = false; };
   }, []);
   const syncReady = useRef(false);
+  const fromRemote = useRef(false); // the next data change came from the account, not from a click here
+  const pending = useRef(null); // a change not yet uploaded: { uid, data, at }
+  const [cloudState, setCloudState] = useState('saved'); // saving | saved | error
+  const flushCloud = useCallback(() => {
+    const p = pending.current;
+    if (!p || !syncReady.current) return;
+    pending.current = null;
+    pushData(p.uid, p.data, p.at)
+      .then(() => { setStamp(p.uid, 'pushedAt', p.at); if (!pending.current) setCloudState('saved'); })
+      .catch(() => { if (!pending.current) pending.current = p; setCloudState('error'); });
+  }, []);
 
   // ---------- sync to the Claude account (when opened on claude.ai) ----------
   const [acct, setAcct] = useState('off'); // off | connecting | slow | synced | saving | error
@@ -127,10 +138,27 @@ export default function App() {
       const t = setTimeout(() => queueSync(data), 600);
       return () => clearTimeout(t);
     }
-    if (!user || !syncReady.current) return;
-    const t = setTimeout(() => { pushData(user.uid, data).catch(() => {}); }, 800);
+    if (!cloudEnabled || !user) return;
+    if (fromRemote.current) { fromRemote.current = false; return; }
+    // A change made here: note when, so a newer copy on this device is never replaced by an older one.
+    const at = Date.now();
+    setStamp(user.uid, 'changedAt', at);
+    pending.current = { uid: user.uid, data, at };
+    if (!syncReady.current) return;
+    setCloudState('saving');
+    const t = setTimeout(flushCloud, 300);
     return () => clearTimeout(t);
-  }, [data, user, queueSync]);
+  }, [data, user, queueSync, flushCloud]);
+
+  // Upload right away when the tab is hidden or closed, and retry every 20 s after a failure.
+  useEffect(() => {
+    if (!cloudEnabled) return undefined;
+    const now = () => { if (document.visibilityState === 'hidden') flushCloud(); };
+    window.addEventListener('pagehide', flushCloud);
+    document.addEventListener('visibilitychange', now);
+    const retry = setInterval(() => { if (pending.current) flushCloud(); }, 20000);
+    return () => { window.removeEventListener('pagehide', flushCloud); document.removeEventListener('visibilitychange', now); clearInterval(retry); };
+  }, [flushCloud]);
   useEffect(() => { saveUi({ navOpen, tone, view }); }, [navOpen, tone, view]);
 
   // Email login: each person gets their own private copy. Signed out = nothing shown.
@@ -139,14 +167,34 @@ export default function App() {
     let stop = () => {};
     watchUser(async (u) => {
       syncReady.current = false;
-      if (!u) { setUser(null); setData(emptyData()); setView('today'); setAuth('out'); return; }
+      if (!u) { pending.current = null; fromRemote.current = true; setUser(null); setData(emptyData()); setView('today'); setAuth('out'); return; }
       setUser(u);
-      setData(loadData(u.uid)); // this person's copy on this device, while the account loads
+      const local = loadData(u.uid); // this person's copy on this device, while the account loads
+      fromRemote.current = true;
+      setData(local);
       setAuth('in');
+      setCloudState('saving');
       try {
-        const remote = await pullData(u.uid);
-        if (remote && Array.isArray(remote.pages)) setData(remote);
-        else {
+        const pulled = await pullData(u.uid);
+        const remote = pulled && pulled.data;
+        if (remote && Array.isArray(remote.pages)) {
+          const localAt = getStamp(u.uid, 'changedAt');
+          const pushedAt = getStamp(u.uid, 'pushedAt');
+          const localHasUnsent = localAt > pushedAt;
+          const same = JSON.stringify(remote.pages) === JSON.stringify(local.pages);
+          if (localHasUnsent && localAt > pulled.updatedAt && !same) {
+            // This device has newer changes that never reached the account: keep them and upload them.
+            saveSafety(u.uid, remote, 'the copy in your account');
+            await pushData(u.uid, local, localAt);
+            setStamp(u.uid, 'pushedAt', localAt);
+          } else {
+            if (!same && local.pages.length) saveSafety(u.uid, local, 'the copy on this device');
+            fromRemote.current = true;
+            setData(remote);
+            setStamp(u.uid, 'pushedAt', pulled.updatedAt);
+            setStamp(u.uid, 'changedAt', pulled.updatedAt);
+          }
+        } else {
           // Brand-new account. If this browser has tasks from before logins existed, offer to bring them in.
           let offered = false;
           try { offered = localStorage.getItem('todone.legacyOffered') === '1'; } catch { /* ignore */ }
@@ -154,7 +202,8 @@ export default function App() {
           const hasTasks = old && old.pages && old.pages.some((p) => p.projects.some((pr) => pr.tasks.length));
           if (hasTasks) { try { localStorage.setItem('todone.legacyOffered', '1'); } catch { /* ignore */ } }
           const fresh = loadData(u.uid);
-          await pushData(u.uid, fresh);
+          const at = await pushData(u.uid, fresh);
+          setStamp(u.uid, 'pushedAt', at);
           if (hasTasks) {
             setConfirm({
               title: 'Bring your tasks into this account?',
@@ -164,7 +213,8 @@ export default function App() {
             });
           }
         }
-      } catch { /* offline: keep this device's copy */ }
+        setCloudState('saved');
+      } catch { setCloudState('error'); /* offline or blocked: keep this device's copy */ }
       syncReady.current = true;
     }).then((s) => { stop = s; });
     return () => stop();
@@ -306,6 +356,18 @@ export default function App() {
   const cloud = {
     acct,
     enabled: cloudEnabled,
+    state: cloudState,
+    safety: user ? loadSafety(user.uid) : null,
+    restoreSafety: () => {
+      const s = user && loadSafety(user.uid);
+      if (!s) return;
+      setConfirm({
+        title: 'Bring back the other copy?',
+        body: 'This swaps your tasks for ' + s.label + ', saved ' + new Date(s.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + '. What you have now is kept as the other copy, so you can swap back.',
+        yes: 'Bring it back',
+        onYes: () => { saveSafety(user.uid, dataRef.current, 'the copy you swapped away'); setData(s.data); },
+      });
+    },
     user,
     signOut: () => signOut(),
   };

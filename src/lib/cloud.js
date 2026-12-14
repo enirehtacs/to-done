@@ -57,15 +57,20 @@ export async function signOut() {
   if (f) await f.authMod.signOut(f.auth);
 }
 
+// Returns { data, updatedAt } or null when the account has nothing saved yet.
 export async function pullData(uid) {
   const f = await getFb();
   const snap = await f.store.getDoc(f.store.doc(f.db, 'users', uid));
-  return snap.exists() ? snap.data().data : null;
+  if (!snap.exists()) return null;
+  const body = snap.data();
+  return { data: body.data, updatedAt: Number(body.updatedAt) || 0 };
 }
 
-export async function pushData(uid, data) {
+// Saves the whole copy. The JSON round trip drops undefined values, which Firestore refuses.
+export async function pushData(uid, data, at = Date.now()) {
   const f = await getFb();
-  await f.store.setDoc(f.store.doc(f.db, 'users', uid), { data, updatedAt: Date.now() });
+  await f.store.setDoc(f.store.doc(f.db, 'users', uid), { data: JSON.parse(JSON.stringify(data)), updatedAt: at });
+  return at;
 }
 
 // Plain-English versions of Firebase's error codes.

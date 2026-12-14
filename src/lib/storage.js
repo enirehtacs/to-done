@@ -62,3 +62,19 @@ export function readBackup(file) {
     r.readAsText(file);
   });
 }
+
+// Bookkeeping for sync: when this device last changed its copy, and when that copy last reached the account.
+export function getStamp(scope, name) {
+  try { return Number(localStorage.getItem(KEY + '.' + scope + '.' + name)) || 0; } catch { return 0; }
+}
+export function setStamp(scope, name, value) {
+  try { localStorage.setItem(KEY + '.' + scope + '.' + name, String(value)); } catch { /* ignore */ }
+}
+
+// Before one copy replaces another, the replaced one is kept here so it can be brought back.
+export function saveSafety(scope, data, label) {
+  try { localStorage.setItem(KEY + '.' + scope + '.safety', JSON.stringify({ at: Date.now(), label, data })); } catch { /* ignore */ }
+}
+export function loadSafety(scope) {
+  try { return JSON.parse(localStorage.getItem(KEY + '.' + scope + '.safety')); } catch { return null; }
+}

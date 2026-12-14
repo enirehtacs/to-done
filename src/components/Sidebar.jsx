@@ -78,10 +78,16 @@ export default function Sidebar({ data, view, setView, open, setOpen, todayCount
           </div>
         )}
         {cloud.enabled && cloud.user && (
-          <div className="sync-line">
-            <span className="sync-dot" /><span className="ellipsis">{cloud.user.email}</span>
-            <button className="link-btn" onClick={cloud.signOut}>Sign out</button>
-          </div>
+          <>
+            <div className={'sync-line sync-' + (cloud.state === 'saved' ? 'synced' : cloud.state)}>
+              <span className="sync-dot" />
+              {{ saved: 'Saved to your account', saving: 'Saving…', error: 'Not saved to your account yet. Retrying. Keep this tab open.' }[cloud.state]}
+            </div>
+            <div className="sync-line">
+              <span className="ellipsis">{cloud.user.email}</span>
+              <button className="link-btn" onClick={cloud.signOut}>Sign out</button>
+            </div>
+          </>
         )}
         {desktop.state === 'available' && (
           <button className="btn-ghost w-full desk-btn" onClick={desktop.install}>Install as desktop app</button>
@@ -97,6 +103,7 @@ export default function Sidebar({ data, view, setView, open, setOpen, todayCount
             <input ref={fileRef} type="file" accept="application/json" hidden onChange={(e) => { const f = e.target.files[0]; if (f) act.importBackup(f); e.target.value = ''; }} />
             <button onClick={() => { setMenu(false); act.changeVibe(); }}>Change quote vibe</button>
             <button onClick={() => { setMenu(false); act.startTour(); }}>Show the tour again</button>
+            {cloud.safety && <button onClick={() => { setMenu(false); cloud.restoreSafety(); }}>Bring back other copy ({new Date(cloud.safety.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })})</button>}
             <button onClick={act.loadSample}>Load sample tasks</button>
             <button className="danger" onClick={act.startFresh}>Clear all tasks (keep spaces &amp; projects)</button>
             <div className="build-stamp">Version: updated {new Date(__BUILD_TIME__).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</div>
