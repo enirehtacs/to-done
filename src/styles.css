@@ -315,6 +315,13 @@ input.project-title { height: 34px; background: var(--input); border: 1px solid 
 .confirm p { margin: 8px 0 0; font-size: 14px; line-height: 1.5; color: var(--text-2); }
 .confirm-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
 .confirm-actions .btn-ghost { padding: 0 16px; }
+.history { width: 460px; }
+.history-list { list-style: none; margin: 16px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 50vh; overflow-y: auto; }
+.history-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid var(--line-2); border-radius: 12px; }
+.history-list li div { display: flex; flex-direction: column; gap: 2px; }
+.history-list b { font-size: 14px; font-weight: 600; }
+.history-list span { font-size: 12.5px; color: var(--muted); }
+.history-list .btn-ghost { height: 34px; padding: 0 14px; flex: none; }
 .btn-danger { height: 40px; padding: 0 16px; border: 0; border-radius: 10px; background: #FF6B6B; color: #1A0505; font-weight: 700; font-size: 14px; }
 .overlay { position: fixed; inset: 0; background: rgba(6,6,8,0.6); display: flex; align-items: center; justify-content: center; padding: 24px; z-index: 50; }
 .overlay-top { align-items: flex-start; padding-top: 40px; overflow-y: auto; }

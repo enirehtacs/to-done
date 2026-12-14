@@ -57,20 +57,57 @@ export async function signOut() {
   if (f) await f.authMod.signOut(f.auth);
 }
 
-// Returns { data, updatedAt } or null when the account has nothing saved yet.
+const clean = (x) => JSON.parse(JSON.stringify(x)); // Firestore refuses undefined values
+const HISTORY_DAYS = 7;
+const dayOf = (ms) => { const d = new Date(ms); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
+
+// Returns { data, updatedAt, history } or null when the account has nothing saved yet.
 export async function pullData(uid) {
   const f = await getFb();
   const snap = await f.store.getDoc(f.store.doc(f.db, 'users', uid));
   if (!snap.exists()) return null;
   const body = snap.data();
-  return { data: body.data, updatedAt: Number(body.updatedAt) || 0 };
+  return { data: body.data, updatedAt: Number(body.updatedAt) || 0, history: body.history || [] };
 }
 
-// Saves the whole copy. The JSON round trip drops undefined values, which Firestore refuses.
-export async function pushData(uid, data, at = Date.now()) {
+// Save this device's copy. Done as a transaction: if another device saved since this copy was
+// loaded (baseAt), the two are merged first so neither side's work is lost. Before each save the
+// previous version goes into a short history (one per day, last 7 days) kept in the account.
+export async function pushData(uid, data, at = Date.now(), baseAt = 0, merge = null) {
   const f = await getFb();
-  await f.store.setDoc(f.store.doc(f.db, 'users', uid), { data: JSON.parse(JSON.stringify(data)), updatedAt: at });
-  return at;
+  const ref = f.store.doc(f.db, 'users', uid);
+  return f.store.runTransaction(f.db, async (tx) => {
+    const snap = await tx.get(ref);
+    let out = data;
+    let merged = false;
+    let history = [];
+    if (snap.exists()) {
+      const prev = snap.data();
+      const prevAt = Number(prev.updatedAt) || 0;
+      history = Array.isArray(prev.history) ? prev.history.slice() : [];
+      if (merge && prevAt > baseAt && prev.data) { out = merge(data, prev.data); merged = true; }
+      if (prev.data) {
+        const entry = { day: dayOf(prevAt), at: prevAt, data: prev.data };
+        if (history[0] && history[0].day === entry.day) history[0] = entry; else history.unshift(entry);
+        history = history.slice(0, HISTORY_DAYS);
+        while (history.length > 1 && JSON.stringify(history).length > 600000) history.pop();
+      }
+    }
+    const savedAt = Math.max(at, Date.now());
+    tx.set(ref, { data: clean(out), updatedAt: savedAt, history: clean(history) });
+    return { data: out, merged, savedAt };
+  });
+}
+
+// Live updates: calls back whenever the account copy changes (e.g. from another device).
+export async function watchData(uid, cb) {
+  const f = await getFb();
+  if (!f) return () => {};
+  return f.store.onSnapshot(f.store.doc(f.db, 'users', uid), (snap) => {
+    if (!snap.exists() || snap.metadata.hasPendingWrites) return;
+    const body = snap.data();
+    cb({ data: body.data, updatedAt: Number(body.updatedAt) || 0, history: body.history || [] });
+  }, () => {});
 }
 
 // Plain-English versions of Firebase's error codes.

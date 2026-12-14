@@ -153,7 +153,7 @@ export function uid(prefix = 'id') {
 }
 
 export function newTask(text, due = '', extra = {}) {
-  return { id: uid('t'), text, due, done: false, doneAt: null, note: '', size: 'med', ...extra };
+  return { id: uid('t'), text, due, done: false, doneAt: null, note: '', size: 'med', mt: Date.now(), ...extra };
 }
 
 function T(text, due, size = 'med', done = false, note = '') {

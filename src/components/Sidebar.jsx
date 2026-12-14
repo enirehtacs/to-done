@@ -103,6 +103,7 @@ export default function Sidebar({ data, view, setView, open, setOpen, todayCount
             <input ref={fileRef} type="file" accept="application/json" hidden onChange={(e) => { const f = e.target.files[0]; if (f) act.importBackup(f); e.target.value = ''; }} />
             <button onClick={() => { setMenu(false); act.changeVibe(); }}>Change quote vibe</button>
             <button onClick={() => { setMenu(false); act.startTour(); }}>Show the tour again</button>
+            {cloud.hasHistory && <button onClick={() => { setMenu(false); cloud.openHistory(); }}>Earlier versions (last 7 days)</button>}
             {cloud.safety && <button onClick={() => { setMenu(false); cloud.restoreSafety(); }}>Bring back other copy ({new Date(cloud.safety.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })})</button>}
             <button onClick={act.loadSample}>Load sample tasks</button>
             <button className="danger" onClick={act.startFresh}>Clear all tasks (keep spaces &amp; projects)</button>

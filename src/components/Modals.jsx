@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { iso, rel, shortD, todayIso, toDate } from '../lib/dates.js';
 import { round1, weekStats, weekText } from '../lib/workload.js';
+import { countTasks } from '../lib/merge.js';
 import { ChevLeft, ChevRight, Close, Trash } from './Icons.jsx';
 
 function useEscape(onClose) {
@@ -160,6 +161,31 @@ export function ConfirmDialog({ title, body, yes, onYes, onClose }) {
           {!single && <button className="btn-ghost" onClick={onClose}>Cancel</button>}
           <button className={single ? 'btn-lime' : 'btn-danger'} autoFocus onClick={() => { onYes(); onClose(); }}>{yes}</button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+/* ---------- Earlier versions (kept in the account, one per day) ---------- */
+export function HistoryModal({ history, onRestore, onClose }) {
+  useEscape(onClose);
+  return (
+    <div className="overlay" onClick={onClose}>
+      <div className="confirm history" role="dialog" aria-label="Earlier versions" onClick={(e) => e.stopPropagation()}>
+        <h2>Earlier versions</h2>
+        <p>Your account keeps the last version from each of the past 7 days you used the app.</p>
+        <ul className="history-list">
+          {history.map((h) => (
+            <li key={h.at}>
+              <div>
+                <b>{new Date(h.at).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' })}</b>
+                <span>{new Date(h.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })} · {countTasks(h.data)} tasks · {(h.data && h.data.pages ? h.data.pages.length : 0)} spaces</span>
+              </div>
+              <button className="btn-ghost" onClick={() => onRestore(h)}>Restore</button>
+            </li>
+          ))}
+        </ul>
+        <div className="confirm-actions"><button className="btn-lime" onClick={onClose}>Close</button></div>
       </div>
     </div>
   );

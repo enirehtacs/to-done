@@ -23,7 +23,7 @@ export function docsToData(docs) {
   const meta = docs.find((d) => d.id === 'meta');
   const spaces = {};
   docs.forEach((d) => {
-    if (d.id === 'meta' || !d.exists) return;
+    if (d.id === 'meta' || d.id.startsWith('hist-') || !d.exists) return;
     const body = d.data();
     if (body && body.space && body.space.id) spaces[d.id] = body.space;
   });
@@ -47,3 +47,7 @@ export function stable(v) {
   if (v && typeof v === 'object') return '{' + Object.keys(v).sort().map((k) => JSON.stringify(k) + ':' + stable(v[k])).join(',') + '}';
   return JSON.stringify(v === undefined ? null : v);
 }
+
+// Daily history docs ("hist-YYYY-M-D") live beside the space docs.
+export const isHistId = (id) => id.startsWith('hist-');
+export function histId(ms) { const d = new Date(ms); return 'hist-' + d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }

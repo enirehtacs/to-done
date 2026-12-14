@@ -2,16 +2,22 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Sidebar from './components/Sidebar.jsx';
 import TodayView from './components/TodayView.jsx';
 import SpaceView from './components/SpaceView.jsx';
-import { ConfirmDialog, DatePicker, NoteModal, ReportModal } from './components/Modals.jsx';
+import { ConfirmDialog, DatePicker, HistoryModal, NoteModal, ReportModal } from './components/Modals.jsx';
 import { COLORS, emptyData, newTask, personalSeed, sampleData, stripTasks, uid } from './lib/data.js';
 import { diffDays, todayIso } from './lib/dates.js';
 import { exportBackup, getStamp, loadData, loadSafety, loadUi, readBackup, saveData, saveSafety, saveUi, setStamp } from './lib/storage.js';
-import { cloudEnabled, pullData, pushData, signOut, watchUser } from './lib/cloud.js';
+import { cloudEnabled, pullData, pushData, signOut, watchData, watchUser } from './lib/cloud.js';
+import { mergeData, touchAll, withDeleted } from './lib/merge.js';
 import LoginScreen from './components/LoginScreen.jsx';
 import Tour from './components/Tour.jsx';
 import VibePicker from './components/VibePicker.jsx';
-import { connectClaude, dataToDocs, docsToData, stable } from './lib/claudeSync.js';
+import { connectClaude, dataToDocs, docsToData, histId, isHistId, stable } from './lib/claudeSync.js';
 import { drawIcon, getDesktop } from './lib/desktop.js';
+
+// Every space, project and task id in a copy (used to record what a restore removes).
+function allIds(d) {
+  return (d && d.pages ? d.pages : []).flatMap((p) => [p.id, ...p.projects.flatMap((pr) => [pr.id, ...pr.tasks.map((t) => t.id)])]);
+}
 
 export default function App() {
   // With email login on, nothing loads until we know who is signed in.
@@ -47,13 +53,31 @@ export default function App() {
   const fromRemote = useRef(false); // the next data change came from the account, not from a click here
   const pending = useRef(null); // a change not yet uploaded: { uid, data, at }
   const [cloudState, setCloudState] = useState('saved'); // saving | saved | error
+  const [history, setHistory] = useState([]); // earlier versions kept in the account (one per day)
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const baseAt = useRef(0); // the account version this device's copy is built on
+  const flushing = useRef(false);
   const flushCloud = useCallback(() => {
     const p = pending.current;
-    if (!p || !syncReady.current) return;
+    if (!p || !syncReady.current || flushing.current) return;
     pending.current = null;
-    pushData(p.uid, p.data, p.at)
-      .then(() => { setStamp(p.uid, 'pushedAt', p.at); if (!pending.current) setCloudState('saved'); })
-      .catch(() => { if (!pending.current) pending.current = p; setCloudState('error'); });
+    flushing.current = true;
+    pushData(p.uid, p.data, p.at, baseAt.current, mergeData)
+      .then((r) => {
+        baseAt.current = r.savedAt;
+        setStamp(p.uid, 'baseAt', r.savedAt);
+        setStamp(p.uid, 'pushedAt', r.savedAt);
+        setStamp(p.uid, 'changedAt', r.savedAt);
+        if (r.merged) {
+          // Another device saved in the meantime: show the combined copy here too.
+          fromRemote.current = true;
+          setData(r.data);
+          saveData(r.data, p.uid);
+        }
+        if (!pending.current) setCloudState('saved');
+      })
+      .catch(() => { if (!pending.current) pending.current = p; setCloudState('error'); })
+      .finally(() => { flushing.current = false; if (pending.current) setTimeout(flushCloud, 300); });
   }, []);
 
   // ---------- sync to the Claude account (when opened on claude.ai) ----------
@@ -65,6 +89,7 @@ export default function App() {
   const lastWritten = useRef({});
   const chain = useRef(Promise.resolve());
   const dataRef = useRef(data);
+  const firstRun = useRef(true); // the copy loaded on opening is not a change made here
   useEffect(() => { dataRef.current = data; }, [data]);
 
   const queueSync = useCallback((d) => {
@@ -79,7 +104,18 @@ export default function App() {
         if (lastWritten.current[k] !== str) { await c.col.doc(k).set(want[k]); lastWritten.current[k] = str; }
       }
       for (const k of Object.keys(lastWritten.current)) {
-        if (!(k in want)) { await c.col.doc(k).delete(); delete lastWritten.current[k]; }
+        if (!(k in want) && !isHistId(k)) { await c.col.doc(k).delete(); delete lastWritten.current[k]; }
+      }
+      const now = Date.now();
+      setStamp('claude', 'pushedAt', now);
+      // A copy for today's history (at most every 10 minutes); the oldest beyond 7 days is removed.
+      if (now - getStamp('claude', 'histAt') > 600000) {
+        await c.col.doc(histId(now)).set({ at: now, data: JSON.parse(JSON.stringify(d)) });
+        setStamp('claude', 'histAt', now);
+        const old = Object.keys(lastWritten.current).filter(isHistId).sort((x, y) => x.localeCompare(y));
+        const keep = new Set(Object.keys(lastWritten.current).filter(isHistId)
+          .map((k) => ({ k, t: new Date(k.slice(5)).getTime() })).sort((x, y) => y.t - x.t).slice(0, 7).map((x) => x.k));
+        for (const k of old) if (!keep.has(k) && k !== histId(now)) { await c.col.doc(k).delete(); delete lastWritten.current[k]; }
       }
       dirty.current = false;
       setAcct('synced');
@@ -101,25 +137,42 @@ export default function App() {
         if (snap.metadata.hasPendingWrites || dirty.current) return; // our own save in flight
         const stored = {};
         snap.docs.forEach((d) => { if (d.exists) stored[d.id] = stable(d.data()); });
+        setHistory(snap.docs.filter((d) => d.exists && isHistId(d.id)).map((d) => d.data()).filter((h) => h && h.data).sort((x, y) => y.at - x.at));
+        const local = dataRef.current;
+        const localUnsent = getStamp('claude', 'changedAt') > getStamp('claude', 'pushedAt');
         if (!remoteReady.current) {
           remoteReady.current = true;
-          if (snap.empty) {
-            // First time on this account: keep this device's tasks and upload them (samples wait for a first edit).
+          lastWritten.current = stored;
+          const remote = docsToData(snap.docs.filter((d) => !isHistId(d.id)));
+          const hasRemote = snap.docs.some((d) => !isHistId(d.id));
+          if (!hasRemote) {
+            // First time on this account: keep this device's tasks and upload them.
             lastWritten.current = {};
-            if (!dataRef.current.sample) queueSync(dataRef.current);
+            if (!local.sample && local.pages.length) queueSync(local);
             else setAcct('synced');
             return;
           }
-        }
-        lastWritten.current = stored;
-        const remote = docsToData(snap.docs);
-        if (remote.sample) {
-          // Old sample tasks saved to the account: clear them, keep the spaces, and save that back.
-          setData(stripTasks(remote));
+          const same = stable(remote.pages) === stable(local.pages);
+          if (!same && localUnsent && local.pages.length) {
+            // This device has changes that never reached the account: combine both and upload.
+            saveSafety('claude', remote, 'the copy in your Claude account');
+            const merged = mergeData(local, remote);
+            setData(merged);
+            queueSync(merged);
+            return;
+          }
+          if (!same) {
+            if (local.pages.length) saveSafety('claude', local, 'the copy on this device');
+            applyingRemote.current = true;
+            setData(remote);
+          }
           setAcct('synced');
           return;
         }
-        if (stable(remote.pages) !== stable(dataRef.current.pages) || remote.sample !== Boolean(dataRef.current.sample)) {
+        if (localUnsent) return; // a local change is about to be saved; don't overwrite it
+        lastWritten.current = stored;
+        const remote = docsToData(snap.docs.filter((d) => !isHistId(d.id)));
+        if (stable(remote.pages) !== stable(local.pages)) {
           applyingRemote.current = true;
           setData(remote);
         }
@@ -134,7 +187,9 @@ export default function App() {
     if (cloudEnabled) { if (user) saveData(data, user.uid); }
     else saveData(data);
     if (applyingRemote.current) { applyingRemote.current = false; }
-    else if (conn.current && remoteReady.current) {
+    else if (!cloudEnabled && !firstRun.current) setStamp('claude', 'changedAt', Date.now());
+    firstRun.current = false;
+    if (conn.current && remoteReady.current && getStamp('claude', 'changedAt') > getStamp('claude', 'pushedAt')) {
       const t = setTimeout(() => queueSync(data), 600);
       return () => clearTimeout(t);
     }
@@ -165,9 +220,10 @@ export default function App() {
   useEffect(() => {
     if (!cloudEnabled) return undefined;
     let stop = () => {};
+    let stopWatch = () => {};
     watchUser(async (u) => {
       syncReady.current = false;
-      if (!u) { pending.current = null; fromRemote.current = true; setUser(null); setData(emptyData()); setView('today'); setAuth('out'); return; }
+      if (!u) { stopWatch(); stopWatch = () => {}; baseAt.current = 0; pending.current = null; fromRemote.current = true; setUser(null); setData(emptyData()); setView('today'); setAuth('out'); return; }
       setUser(u);
       const local = loadData(u.uid); // this person's copy on this device, while the account loads
       fromRemote.current = true;
@@ -182,18 +238,23 @@ export default function App() {
           const pushedAt = getStamp(u.uid, 'pushedAt');
           const localHasUnsent = localAt > pushedAt;
           const same = JSON.stringify(remote.pages) === JSON.stringify(local.pages);
-          if (localHasUnsent && localAt > pulled.updatedAt && !same) {
-            // This device has newer changes that never reached the account: keep them and upload them.
+          if (localHasUnsent && !same) {
+            // This device has changes that never reached the account: combine them with the account copy.
             saveSafety(u.uid, remote, 'the copy in your account');
-            await pushData(u.uid, local, localAt);
-            setStamp(u.uid, 'pushedAt', localAt);
+            const r = await pushData(u.uid, local, localAt, getStamp(u.uid, 'baseAt'), mergeData);
+            baseAt.current = r.savedAt;
+            setStamp(u.uid, 'pushedAt', r.savedAt);
+            setStamp(u.uid, 'changedAt', r.savedAt);
+            if (r.merged) { fromRemote.current = true; setData(r.data); }
           } else {
             if (!same && local.pages.length) saveSafety(u.uid, local, 'the copy on this device');
             fromRemote.current = true;
             setData(remote);
+            baseAt.current = pulled.updatedAt;
             setStamp(u.uid, 'pushedAt', pulled.updatedAt);
             setStamp(u.uid, 'changedAt', pulled.updatedAt);
           }
+          setHistory(pulled.history || []);
         } else {
           // Brand-new account. If this browser has tasks from before logins existed, offer to bring them in.
           let offered = false;
@@ -202,8 +263,9 @@ export default function App() {
           const hasTasks = old && old.pages && old.pages.some((p) => p.projects.some((pr) => pr.tasks.length));
           if (hasTasks) { try { localStorage.setItem('todone.legacyOffered', '1'); } catch { /* ignore */ } }
           const fresh = loadData(u.uid);
-          const at = await pushData(u.uid, fresh);
-          setStamp(u.uid, 'pushedAt', at);
+          const r = await pushData(u.uid, fresh);
+          baseAt.current = r.savedAt;
+          setStamp(u.uid, 'pushedAt', r.savedAt);
           if (hasTasks) {
             setConfirm({
               title: 'Bring your tasks into this account?',
@@ -214,10 +276,26 @@ export default function App() {
           }
         }
         setCloudState('saved');
-      } catch { setCloudState('error'); /* offline or blocked: keep this device's copy */ }
+      } catch {
+        // Offline or blocked: keep this device's copy. Its next save is merged with the account copy.
+        baseAt.current = 0;
+        setCloudState('error');
+      }
       syncReady.current = true;
+      // Live: pick up changes saved from other devices while this one is open.
+      stopWatch();
+      stopWatch = await watchData(u.uid, (remote) => {
+        setHistory(remote.history || []);
+        if (remote.updatedAt <= baseAt.current) return; // nothing new (or our own save)
+        if (pending.current || flushing.current) return; // we have unsaved changes: the next save merges
+        baseAt.current = remote.updatedAt;
+        setStamp(u.uid, 'pushedAt', remote.updatedAt);
+        setStamp(u.uid, 'changedAt', remote.updatedAt);
+        fromRemote.current = true;
+        setData(remote.data);
+      });
     }).then((s) => { stop = s; });
-    return () => stop();
+    return () => { stop(); stopWatch(); };
   }, []);
 
   // ---------- data updates ----------
@@ -227,18 +305,18 @@ export default function App() {
 
   const act = useMemo(() => ({
     updateTask: (pageId, projId, taskId, patch) => edit((d) => mapPage(d, pageId, (p) => mapProj(p, projId, (pr) => ({
-      ...pr, tasks: pr.tasks.map((t) => (t.id === taskId ? { ...t, ...patch } : t)),
+      ...pr, tasks: pr.tasks.map((t) => (t.id === taskId ? { ...t, ...patch, mt: Date.now() } : t)),
     })))),
     toggleTask: (pageId, projId, taskId) => edit((d) => mapPage(d, pageId, (p) => mapProj(p, projId, (pr) => ({
-      ...pr, tasks: pr.tasks.map((t) => (t.id === taskId ? { ...t, done: !t.done, doneAt: !t.done ? todayIso() : null } : t)),
+      ...pr, tasks: pr.tasks.map((t) => (t.id === taskId ? { ...t, done: !t.done, doneAt: !t.done ? todayIso() : null, mt: Date.now() } : t)),
     })))),
-    removeTask: (pageId, projId, taskId) => edit((d) => mapPage(d, pageId, (p) => mapProj(p, projId, (pr) => ({
+    removeTask: (pageId, projId, taskId) => edit((d) => mapPage(withDeleted(d, [taskId]), pageId, (p) => mapProj(p, projId, (pr) => ({
       ...pr, tasks: pr.tasks.filter((t) => t.id !== taskId),
     })))),
     askDeleteTask: (pageId, projId, task, after) => setConfirm({
       title: 'Delete this task?', body: '“' + task.text + '” will be removed for good. To keep it as done instead, tick it off.', yes: 'Delete task',
       onYes: () => {
-        edit((d) => mapPage(d, pageId, (p) => mapProj(p, projId, (pr) => ({ ...pr, tasks: pr.tasks.filter((t) => t.id !== task.id) }))));
+        edit((d) => mapPage(withDeleted(d, [task.id]), pageId, (p) => mapProj(p, projId, (pr) => ({ ...pr, tasks: pr.tasks.filter((t) => t.id !== task.id) }))));
         if (after) after();
       },
     }),
@@ -251,7 +329,7 @@ export default function App() {
     moveTask: (pageId, fromProj, taskId, toProj, beforeId) => edit((d) => mapPage(d, pageId, (p) => {
       let moved = null;
       const stripped = p.projects.map((pr) => (pr.id !== fromProj ? pr : {
-        ...pr, tasks: pr.tasks.filter((t) => { if (t.id === taskId) { moved = t; return false; } return true; }),
+        ...pr, tasks: pr.tasks.filter((t) => { if (t.id === taskId) { moved = { ...t, mt: Date.now() }; return false; } return true; }),
       }));
       if (!moved) return p;
       return {
@@ -268,37 +346,37 @@ export default function App() {
     })),
     addPage: (name) => {
       const id = uid('sp');
-      edit((d) => ({ ...d, pages: [...d.pages, { id, name, color: COLORS[d.pages.length % COLORS.length], projects: [{ id: uid('pr'), name: 'First project', tasks: [] }] }] }));
+      edit((d) => ({ ...d, pages: [...d.pages, { id, name, mt: Date.now(), color: COLORS[d.pages.length % COLORS.length], projects: [{ id: uid('pr'), name: 'First project', mt: Date.now(), tasks: [] }] }] }));
       setView(id);
     },
-    renamePage: (pageId, name) => edit((d) => mapPage(d, pageId, (p) => ({ ...p, name }))),
-    recolorPage: (pageId, color) => edit((d) => mapPage(d, pageId, (p) => ({ ...p, color }))),
+    renamePage: (pageId, name) => edit((d) => mapPage(d, pageId, (p) => ({ ...p, name, mt: Date.now() }))),
+    recolorPage: (pageId, color) => edit((d) => mapPage(d, pageId, (p) => ({ ...p, color, mt: Date.now() }))),
     deletePage: (pageId) => setConfirm({
       title: 'Delete this space?', body: 'All its projects and tasks go with it.', yes: 'Delete space',
-      onYes: () => { edit((d) => ({ ...d, pages: d.pages.filter((p) => p.id !== pageId) })); setView('today'); },
+      onYes: () => { edit((d) => ({ ...withDeleted(d, [pageId]), pages: d.pages.filter((p) => p.id !== pageId) })); setView('today'); },
     }),
-    addProject: (pageId, name) => edit((d) => mapPage(d, pageId, (p) => ({ ...p, projects: [...p.projects, { id: uid('pr'), name, tasks: [] }] }))),
-    renameProject: (pageId, projId, name) => edit((d) => mapPage(d, pageId, (p) => mapProj(p, projId, (pr) => ({ ...pr, name })))),
+    addProject: (pageId, name) => edit((d) => mapPage(d, pageId, (p) => ({ ...p, projects: [...p.projects, { id: uid('pr'), name, mt: Date.now(), tasks: [] }] }))),
+    renameProject: (pageId, projId, name) => edit((d) => mapPage(d, pageId, (p) => mapProj(p, projId, (pr) => ({ ...pr, name, mt: Date.now() })))),
     deleteProject: (pageId, projId) => setConfirm({
       title: 'Delete this project?', body: 'Its tasks will be deleted too.', yes: 'Delete project',
-      onYes: () => edit((d) => mapPage(d, pageId, (p) => ({ ...p, projects: p.projects.filter((pr) => pr.id !== projId) }))),
+      onYes: () => edit((d) => mapPage(withDeleted(d, [projId]), pageId, (p) => ({ ...p, projects: p.projects.filter((pr) => pr.id !== projId) }))),
     }),
     openNote: (pageId, projId, taskId) => setNoteFor({ pageId, projId, taskId }),
     openPicker: (cfg) => setPicker(cfg),
     openReport: (pageId) => setReportFor(pageId),
     exportBackup: () => exportBackup(data),
     importBackup: (file) => readBackup(file)
-      .then((d) => setConfirm({ title: 'Restore this backup?', body: 'It replaces everything currently in the app.', yes: 'Restore', onYes: () => { setData(d); setView('today'); } }))
+      .then((d) => setConfirm({ title: 'Restore this backup?', body: 'It replaces everything currently in the app.', yes: 'Restore', onYes: () => { setData((cur) => withDeleted(touchAll(d), allIds(cur).filter((id) => !allIds(d).includes(id)))); setView('today'); } }))
       .catch(() => setConfirm({ title: 'That file is not a to done. backup', body: 'Pick a .json file you downloaded from Backup & settings.', yes: 'OK', onYes: () => {} })),
     startFresh: () => setConfirm({
       title: 'Clear all tasks?', body: 'Every task is deleted. Your spaces and project names stay. Download a backup first if you want to keep anything.', yes: 'Clear tasks',
-      onYes: () => { setData((d) => stripTasks(d)); setView('today'); },
+      onYes: () => { setData((d) => withDeleted(stripTasks(d), d.pages.flatMap((p) => p.projects.flatMap((pr) => pr.tasks.map((t) => t.id))))); setView('today'); },
     }),
     startTour: () => { setView('today'); setTour(true); },
     changeVibe: () => setVibe('edit'),
     loadSample: () => setConfirm({
       title: 'Load the sample tasks?', body: 'They replace what is in the app now.', yes: 'Load samples',
-      onYes: () => { setData(sampleData()); setView('today'); },
+      onYes: () => { setData((cur) => withDeleted(sampleData(), allIds(cur))); setView('today'); },
     }),
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [edit, data]);
@@ -357,15 +435,18 @@ export default function App() {
     acct,
     enabled: cloudEnabled,
     state: cloudState,
-    safety: user ? loadSafety(user.uid) : null,
+    hasHistory: history.length > 0,
+    openHistory: () => setHistoryOpen(true),
+    safety: user ? loadSafety(user.uid) : (!cloudEnabled ? loadSafety('claude') : null),
     restoreSafety: () => {
-      const s = user && loadSafety(user.uid);
+      const scope = user ? user.uid : 'claude';
+      const s = loadSafety(scope);
       if (!s) return;
       setConfirm({
         title: 'Bring back the other copy?',
         body: 'This swaps your tasks for ' + s.label + ', saved ' + new Date(s.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + '. What you have now is kept as the other copy, so you can swap back.',
         yes: 'Bring it back',
-        onYes: () => { saveSafety(user.uid, dataRef.current, 'the copy you swapped away'); setData(s.data); },
+        onYes: () => { saveSafety(scope, dataRef.current, 'the copy you swapped away'); setData((cur) => withDeleted(touchAll(s.data), allIds(cur).filter((id) => !allIds(s.data).includes(id)))); },
       });
     },
     user,
@@ -396,6 +477,18 @@ export default function App() {
       )}
       {confirm && <ConfirmDialog {...confirm} onClose={() => setConfirm(null)} />}
       {tour && <Tour onClose={closeTour} />}
+      {historyOpen && (
+        <HistoryModal
+          history={history}
+          onClose={() => setHistoryOpen(false)}
+          onRestore={(h) => setConfirm({
+            title: 'Restore this version?',
+            body: 'Your tasks go back to how they were on ' + new Date(h.at).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + '. What you have now is saved as a version too, so you can undo this.',
+            yes: 'Restore',
+            onYes: () => { saveSafety(user ? user.uid : 'claude', dataRef.current, 'the copy before you restored a version'); setData((cur) => withDeleted(touchAll(h.data), allIds(cur).filter((id) => !allIds(h.data).includes(id)))); setHistoryOpen(false); },
+          })}
+        />
+      )}
       {vibe && (
         <VibePicker
           first={vibe === 'first'}
