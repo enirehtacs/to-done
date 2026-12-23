@@ -260,7 +260,7 @@ input::placeholder { color: #7A7A84; }
 .note-btn.has-note { color: #FFE873; }
 .size-btn:hover, .note-btn:hover { background: #1C1C21; }
 .note-btn:hover { color: #FFE873; }
-.chip { flex: none; width: 72px; height: 22px; margin-left: 2px; padding: 0 4px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 10.5px; font-weight: 600; border: 0; border-radius: 999px; }
+.chip { flex: none; width: 78px; height: 22px; margin-left: 2px; padding: 0 4px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 10.5px; font-weight: 600; border: 0; border-radius: 999px; }
 .chip-later { background: #1C1C21; color: var(--text-2); }
 .chip-none { background: #1C1C21; color: var(--muted); }
 .chip-overdue { background: var(--red-bg); color: var(--red); }
@@ -296,6 +296,15 @@ input.space-title { background: var(--input); border: 1px solid var(--lime); bor
 .projects { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 18px; align-items: start; }
 .project { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px 16px 16px 18px; }
 .project.is-over { border-color: #3A3A44; }
+.project.is-moving { opacity: 0.4; }
+.project.is-proj-target { border-color: var(--lime); box-shadow: 0 0 0 1px var(--lime); }
+.proj-grip { flex: none; width: 18px; height: 28px; margin-left: -8px; display: flex; align-items: center; justify-content: center; color: #5E5E68; cursor: grab; border-radius: 6px; }
+.proj-grip:hover { color: var(--text-2); background: #1C1C21; }
+.proj-grip:active { cursor: grabbing; }
+.done-toggle { display: flex; align-items: center; gap: 6px; margin: 4px 0 0 -2px; padding: 6px 8px; border: 0; border-radius: 8px; background: none; color: var(--muted); font-size: 12.5px; font-weight: 500; }
+.done-toggle:hover { background: #1C1C21; color: var(--text); }
+.done-chev { display: inline-flex; transition: transform .15s; }
+.done-chev.is-open { transform: rotate(90deg); }
 .project-new { background: transparent; border-style: dashed; border-color: var(--line-3); min-height: 140px; display: flex; flex-direction: column; justify-content: center; }
 .project-head { display: flex; align-items: center; gap: 10px; }
 .project-title { flex: 1; min-width: 0; font-family: var(--display); font-size: 18px; font-weight: 600; letter-spacing: -0.3px; }

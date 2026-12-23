@@ -57,9 +57,11 @@ export default function App() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const baseAt = useRef(0); // the account version this device's copy is built on
   const flushing = useRef(false);
-  const flushCloud = useCallback(() => {
+  const flushCloud = useCallback((force) => {
     const p = pending.current;
-    if (!p || !syncReady.current || flushing.current) return;
+    // force = the tab is closing: send now even if an earlier save is still on its way
+    // (this copy includes that save's changes too, and a clash is merged on the server side).
+    if (!p || !syncReady.current || (flushing.current && force !== true)) return;
     pending.current = null;
     flushing.current = true;
     pushData(p.uid, p.data, p.at, baseAt.current, mergeData)
@@ -208,11 +210,12 @@ export default function App() {
   // Upload right away when the tab is hidden or closed, and retry every 20 s after a failure.
   useEffect(() => {
     if (!cloudEnabled) return undefined;
-    const now = () => { if (document.visibilityState === 'hidden') flushCloud(); };
-    window.addEventListener('pagehide', flushCloud);
+    const now = () => { if (document.visibilityState === 'hidden') flushCloud(true); };
+    const closing = () => flushCloud(true);
+    window.addEventListener('pagehide', closing);
     document.addEventListener('visibilitychange', now);
     const retry = setInterval(() => { if (pending.current) flushCloud(); }, 20000);
-    return () => { window.removeEventListener('pagehide', flushCloud); document.removeEventListener('visibilitychange', now); clearInterval(retry); };
+    return () => { window.removeEventListener('pagehide', closing); document.removeEventListener('visibilitychange', now); clearInterval(retry); };
   }, [flushCloud]);
   useEffect(() => { saveUi({ navOpen, tone, view }); }, [navOpen, tone, view]);
 
@@ -355,6 +358,15 @@ export default function App() {
       title: 'Delete this space?', body: 'All its projects and tasks go with it.', yes: 'Delete space',
       onYes: () => { edit((d) => ({ ...withDeleted(d, [pageId]), pages: d.pages.filter((p) => p.id !== pageId) })); setView('today'); },
     }),
+    moveProject: (pageId, projId, targetId) => edit((d) => mapPage(d, pageId, (p) => {
+      const from = p.projects.findIndex((pr) => pr.id === projId);
+      const to = p.projects.findIndex((pr) => pr.id === targetId);
+      if (from < 0 || to < 0 || from === to) return p;
+      const projects = [...p.projects];
+      const [moved] = projects.splice(from, 1);
+      projects.splice(to, 0, moved);
+      return { ...p, projects, mt: Date.now() };
+    })),
     addProject: (pageId, name) => edit((d) => mapPage(d, pageId, (p) => ({ ...p, projects: [...p.projects, { id: uid('pr'), name, mt: Date.now(), tasks: [] }] }))),
     renameProject: (pageId, projId, name) => edit((d) => mapPage(d, pageId, (p) => mapProj(p, projId, (pr) => ({ ...pr, name, mt: Date.now() })))),
     deleteProject: (pageId, projId) => setConfirm({

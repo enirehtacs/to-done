@@ -21,7 +21,11 @@ function mergeList(mine = [], theirs = [], deleted = {}, child = null) {
     seen.add(a.id);
     const b = theirsById.get(a.id);
     let item = b ? newer(a, b) : a;
-    if (b && child) item = { ...item, [child.key]: child.merge(a[child.key], b[child.key], deleted) };
+    if (b && child) {
+      // Children are combined in the order of the more recently changed copy (e.g. a reordered space).
+      const other = item === a ? b : a;
+      item = { ...item, [child.key]: child.merge(item[child.key], other[child.key], deleted) };
+    }
     if (keep(item)) out.push(item);
   }
   for (const b of theirs || []) {

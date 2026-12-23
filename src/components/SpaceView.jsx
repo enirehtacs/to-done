@@ -4,7 +4,7 @@ import { fmt, parseQuick, rel } from '../lib/dates.js';
 import { BAR_COLOR, byUrgency } from '../lib/data.js';
 import { round1, weekStats } from '../lib/workload.js';
 import TaskRow from './TaskRow.jsx';
-import { Calendar, Plus, Trash } from './Icons.jsx';
+import { Calendar, Plus, Trash, Grip, ChevRight } from './Icons.jsx';
 
 const Bars = ({ n }) => {
   const c = BAR_COLOR[n - 1];
@@ -51,10 +51,16 @@ function EditableTitle({ value, onSave, className, label }) {
   return <button className={className + ' title-btn'} title="Click to rename" onClick={() => { setV(value); setEditing(true); }}>{value}</button>;
 }
 
-function ProjectCard({ page, project, act, drag, draft, setDraft }) {
+function ProjectCard({ page, project, act, drag, draft, setDraft, pdrag }) {
   const doneN = project.tasks.filter((t) => t.done).length;
   const pct = project.tasks.length ? Math.round((doneN / project.tasks.length) * 100) : 0;
   const ordered = [...project.tasks].sort(byUrgency);
+  // Finished tasks: show the 3 most recent; the rest fold away behind a toggle (nothing is removed).
+  const [showAllDone, setShowAllDone] = useState(false);
+  const openTasks = ordered.filter((t) => !t.done);
+  const doneTasks = ordered.filter((t) => t.done);
+  const hiddenDone = showAllDone ? 0 : Math.max(0, doneTasks.length - 3);
+  const visible = [...openTasks, ...doneTasks.slice(0, doneTasks.length - hiddenDone)];
   const listRef = useRef(null);
   useFlip(listRef);
   const quick = [['Today', rel(0)], ['Tomorrow', rel(1)], ['Next week', rel(7)]];
@@ -69,11 +75,26 @@ function ProjectCard({ page, project, act, drag, draft, setDraft }) {
 
   return (
     <article
-      className={'project' + (drag.active && drag.overProj === project.id ? ' is-over' : '')}
-      onDragOver={(e) => { if (!drag.active) return; e.preventDefault(); drag.over(null, project.id); }}
-      onDrop={(e) => { if (!drag.active) return; e.preventDefault(); drag.drop(project.id, null); }}
+      className={'project' + (drag.active && drag.overProj === project.id ? ' is-over' : '')
+        + (pdrag.id === project.id ? ' is-moving' : '') + (pdrag.id && pdrag.over === project.id && pdrag.id !== project.id ? ' is-proj-target' : '')}
+      onDragOver={(e) => {
+        if (pdrag.id) { e.preventDefault(); pdrag.setOver(project.id); return; }
+        if (!drag.active) return; e.preventDefault(); drag.over(null, project.id);
+      }}
+      onDrop={(e) => {
+        if (pdrag.id) { e.preventDefault(); pdrag.drop(project.id); return; }
+        if (!drag.active) return; e.preventDefault(); drag.drop(project.id, null);
+      }}
     >
       <div className="project-head">
+        <span
+          className="proj-grip"
+          draggable
+          onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', 'project:' + project.id); pdrag.start(project.id); }}
+          onDragEnd={pdrag.end}
+          title="Drag to reorder projects"
+          aria-label={'Drag to reorder ' + project.name}
+        ><Grip /></span>
         <EditableTitle className="project-title" label="Project name" value={project.name} onSave={(v) => act.renameProject(page.id, project.id, v)} />
         <span className="muted-sm">{doneN} / {project.tasks.length} done</span>
         <button className="icon-btn icon-btn-ghost" aria-label={'Delete project ' + project.name} onClick={() => act.deleteProject(page.id, project.id)}><Trash /></button>
@@ -81,8 +102,14 @@ function ProjectCard({ page, project, act, drag, draft, setDraft }) {
       <div className="progress"><div style={{ width: pct + '%', background: page.color }} /></div>
 
       <ul className="task-list" ref={listRef}>
-        {ordered.map((t) => <TaskRow key={t.id} page={page} project={project} task={t} act={act} drag={drag} />)}
+        {visible.map((t) => <TaskRow key={t.id} page={page} project={project} task={t} act={act} drag={drag} />)}
       </ul>
+      {doneTasks.length > 3 && (
+        <button className="done-toggle" onClick={() => setShowAllDone(!showAllDone)} aria-expanded={showAllDone}>
+          <span className={'done-chev' + (showAllDone ? ' is-open' : '')}><ChevRight size={12} /></span>
+          {showAllDone ? 'Hide older finished tasks' : hiddenDone + ' more finished ' + (hiddenDone === 1 ? 'task' : 'tasks')}
+        </button>
+      )}
       {!project.tasks.length && <div className="empty-sm">Empty. Enjoy it while it lasts.</div>}
 
       <div className="add-row">
@@ -109,6 +136,15 @@ export default function SpaceView({ page, act }) {
   const [addingProj, setAddingProj] = useState(false);
   const [projName, setProjName] = useState('');
   const [dragState, setDragState] = useState({ dragId: null, fromProj: null, overId: null, overProj: null });
+  const [projDrag, setProjDrag] = useState({ id: null, over: null });
+  const pdrag = {
+    id: projDrag.id,
+    over: projDrag.over,
+    start: (id) => setProjDrag({ id, over: null }),
+    end: () => setProjDrag({ id: null, over: null }),
+    setOver: (id) => { if (projDrag.over !== id) setProjDrag((s) => ({ ...s, over: id })); },
+    drop: (targetId) => { if (projDrag.id && projDrag.id !== targetId) act.moveProject(page.id, projDrag.id, targetId); setProjDrag({ id: null, over: null }); },
+  };
 
   const drag = {
     active: Boolean(dragState.dragId),
@@ -168,7 +204,7 @@ export default function SpaceView({ page, act }) {
 
       <div className="projects" data-tour="projects">
         {page.projects.map((pr) => (
-          <ProjectCard key={pr.id} page={page} project={pr} act={act} drag={drag}
+          <ProjectCard key={pr.id} page={page} project={pr} act={act} drag={drag} pdrag={pdrag}
             draft={drafts[pr.id] || { text: '', due: '' }}
             setDraft={(d) => setDrafts((all) => ({ ...all, [pr.id]: typeof d === 'function' ? d(all[pr.id] || { text: '', due: '' }) : d }))} />
         ))}
